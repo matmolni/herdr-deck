@@ -87,6 +87,7 @@ npm ci
 npm run lint && npm run typecheck && npm test
 npm run build && npm run e2e          # sandbox core + fake window, presses keys
 E2E_LIVE=1 npm run e2e                # read-only render of your real Herdr
+npm run icons                         # redraw the default key images from the renderer
 ```
 
 The sandbox e2e starts its own herdr-core (separate `HC_SESSION` and state
@@ -109,6 +110,7 @@ answers the window socket itself. Boards (PNG via `rsvg-convert`) land in
 - `src/render.ts`, `src/glyphs.ts` — SVG key images
 - `src/layout.ts`, `src/schedule.ts`, `src/keys.ts` — paging, timing, key names
 - `scripts/make-profile.mjs` — generates the bundled profile
+- `scripts/make-icons.ts` — renders the default key images in `plugin/icons/`
 - `scripts/e2e/` — end-to-end harness
 
 ## License

@@ -1,12 +1,12 @@
 {
 	"Name": "Herdr Deck",
-	"Description": "Your Herdr agents on Stream Deck keys: which are blocked, erroring, working, busy with sub-agents, or finished with news you have not seen. Press a key to jump to that agent; the summary jumps to the one that needs you most. Built on herdr-core (hc) and the Herdr app.",
+	"Description": "Your Herdr coding agents on Stream Deck keys: which are blocked, erroring, working, busy with sub-agents, or finished with a turn you have not seen yet. Press a key to jump to that agent, filter the deck by Herdr space in its own colours, and send commands or key presses without leaving what you are doing. Built on herdr-core (hc) and the Herdr desktop app.",
 	"UUID": "local.herdrdeck",
 	"Author": "Thomas Rooney & contributors",
-	"Version": "2.0.0.0",
+	"Version": "2.1.0.0",
 	"Icon": "icons/plugin",
 	"Category": "Herdr Deck",
-	"CategoryIcon": "icons/list-space",
+	"CategoryIcon": "icons/list-herdr",
 	"SDKVersion": 3,
 	"Software": {
 		"MinimumVersion": "7.1"
@@ -34,8 +34,8 @@
 		{
 			"Name": "Herdr Agent",
 			"UUID": "local.herdrdeck.agent",
-			"Icon": "icons/list-space",
-			"Tooltip": "Live tile for one Herdr agent; press to show it. Red blocked, peach error, yellow working, blue sub-agents busy, teal finished and unseen; light grey with a status bar when shown in Herdr. Extra agents page via arrow keys.",
+			"Icon": "icons/list-agent",
+			"Tooltip": "One of your Herdr agents, live: red blocked, peach error, yellow working, blue sub-agents busy, teal finished but unseen. Press to show it in Herdr. Agents fill every Herdr Agent key in Herdr's order; extras page with arrows.",
 			"Controllers": [
 				"Keypad"
 			],
@@ -43,7 +43,7 @@
 			"DisableAutomaticStates": true,
 			"States": [
 				{
-					"Image": "icons/space"
+					"Image": "icons/agent"
 				}
 			],
 			"PropertyInspectorPath": "ui/agent.html"
@@ -52,7 +52,7 @@
 			"Name": "Agent Summary",
 			"UUID": "local.herdrdeck.summary",
 			"Icon": "icons/list-summary",
-			"Tooltip": "Counts your agents by state; press to jump to the one that needs you most, blocked first. Hold to open the Herdr Deck profile.",
+			"Tooltip": "Counts your agents by state. Press to jump to the one that needs you most, blocked first; hold to open the Herdr Deck profile.",
 			"Controllers": [
 				"Keypad"
 			],
@@ -69,7 +69,7 @@
 			"Name": "Scope",
 			"UUID": "local.herdrdeck.scope",
 			"Icon": "icons/list-scope",
-			"Tooltip": "Cycles which agents the deck shows: all, or one Herdr space at a time.",
+			"Tooltip": "Filters the deck to one Herdr space. Press for the next space; hold to pick one from the agent keys, shown in Herdr's space colours.",
 			"Controllers": [
 				"Keypad"
 			],
@@ -85,8 +85,8 @@
 		{
 			"Name": "Open Herdr Deck",
 			"UUID": "local.herdrdeck.open",
-			"Icon": "icons/list-open",
-			"Tooltip": "Switches to the Herdr Deck profile; its Back key returns to wherever you came from.",
+			"Icon": "icons/list-herdr",
+			"Tooltip": "Switches to the Herdr Deck profile. Its Back key returns to whichever profile you came from.",
 			"Controllers": [
 				"Keypad"
 			],
@@ -120,7 +120,7 @@
 			"Name": "New Herdr Space",
 			"UUID": "local.herdrdeck.newspace",
 			"Icon": "icons/list-newspace",
-			"Tooltip": "Creates a Herdr space and shows it. Dims while Herdr is offline.",
+			"Tooltip": "Creates a new Herdr space and shows it.",
 			"Controllers": [
 				"Keypad"
 			],
@@ -137,7 +137,7 @@
 			"Name": "Slash Command",
 			"UUID": "local.herdrdeck.command",
 			"Icon": "icons/list-command",
-			"Tooltip": "Sends a slash command such as /review to the focused agent or a pinned one.",
+			"Tooltip": "Sends a slash command such as /review to the agent on screen, or to a pinned one.",
 			"Controllers": [
 				"Keypad"
 			],
@@ -154,7 +154,7 @@
 			"Name": "Send Text",
 			"UUID": "local.herdrdeck.text",
 			"Icon": "icons/list-text",
-			"Tooltip": "Pastes a phrase into the focused agent or a pinned one, then presses Enter.",
+			"Tooltip": "Pastes a phrase into the agent on screen, or a pinned one, then presses Enter.",
 			"Controllers": [
 				"Keypad"
 			],
@@ -171,7 +171,7 @@
 			"Name": "Send Keys",
 			"UUID": "local.herdrdeck.keys",
 			"Icon": "icons/list-keys",
-			"Tooltip": "Sends key presses to the focused agent or a pinned one; esc by default, to interrupt.",
+			"Tooltip": "Sends key presses to the agent on screen, or a pinned one: esc by default, to interrupt. Works at a permission prompt too.",
 			"Controllers": [
 				"Keypad"
 			],
@@ -188,7 +188,7 @@
 			"Name": "Cycle",
 			"UUID": "local.herdrdeck.cycle",
 			"Icon": "icons/list-cycle",
-			"Tooltip": "Each press sends the next value, such as /model opus, then sonnet, then haiku, to the focused agent or a pinned one.",
+			"Tooltip": "Each press sends the next value, such as /model opus, then sonnet, then haiku, to the agent on screen or a pinned one.",
 			"Controllers": [
 				"Keypad"
 			],
@@ -205,7 +205,7 @@
 			"Name": "New Tab",
 			"UUID": "local.herdrdeck.newtab",
 			"Icon": "icons/list-newtab",
-			"Tooltip": "Opens a Herdr tab in the target agent's space and folder, or a folder you choose.",
+			"Tooltip": "Opens a Herdr tab in the agent's space and folder, or in a folder you choose.",
 			"Controllers": [
 				"Keypad"
 			],
