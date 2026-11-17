@@ -73,62 +73,56 @@
 			<symbol id="g-loop" viewBox="0 0 24 24"><path d="M14.8 5.4A7.6 7.6 0 1 1 5 9.6" fill="none" stroke="#d8d8d8" stroke-width="3.4" stroke-linecap="round"/><path d="M7 4.5L9 12.5L0.1 8.9z"/></symbol>
 			<symbol id="g-clock" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M0.8 12a11.2 11.2 0 1 0 22.4 0a11.2 11.2 0 1 0-22.4 0zM4.1 12a7.9 7.9 0 1 0 15.8 0a7.9 7.9 0 1 0-15.8 0z"/><path d="M12 7.6V12.4H15.8" fill="none" stroke="#d8d8d8" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 		</svg>
-		<h4>Herdr Space</h4>
+		<h4>Herdr Agent</h4>
 		<p>
-			A live tile for one Herdr workspace: its number in the corner, its name in the centre, the repository and
-			⎇ branch below. Press to focus that workspace in Herdr and raise the app hosting it. The footer shows
-			FOCUSING… until Herdr confirms, or FAILED · TRY AGAIN briefly on error.
+			A live tile for one agent: its space in the corner, its tab name in the centre, the session title (or
+			repository) and ⎇ branch below, and the state in words at the bottom. Press to show that agent in Herdr,
+			opening the window if it is closed. The footer shows FOCUSING… until Herdr confirms, or FAILED
+			briefly on error.
 		</p>
 		<details open>
 			<summary>Key guide</summary>
 			<table>
 				<tr>
 					<td><span class="sw" style="background: #a6e3a1"></span>Green</td>
-					<td>Focused workspace.</td>
-				</tr>
-				<tr>
-					<td><span class="sw" style="background: #f9e2af"></span>Yellow</td>
-					<td>An agent is working.</td>
+					<td>The agent Herdr shows right now.</td>
 				</tr>
 				<tr>
 					<td><span class="sw" style="background: #f38ba8"></span>Red</td>
-					<td>An agent is blocked and needs your input.</td>
+					<td>Blocked: it needs your answer (the footer says permission, question or auth when it knows).</td>
+				</tr>
+				<tr>
+					<td><span class="sw" style="background: #fab387"></span>Peach</td>
+					<td>It reported an error.</td>
+				</tr>
+				<tr>
+					<td><span class="sw" style="background: #f9e2af"></span>Yellow</td>
+					<td>Working.</td>
 				</tr>
 				<tr>
 					<td><span class="sw" style="background: #89b4fa"></span>Blue</td>
-					<td>
-						Idle, but work goes on in the background: <svg class="g"><use href="#g-subagents" /></svg> subagents,
-						<svg class="g"><use href="#g-shell" /></svg> background shells,
-						<svg class="g"><use href="#g-monitor" /></svg> monitors, each with a count.
-					</td>
+					<td>Idle, but <svg class="g"><use href="#g-subagents" /></svg> sub-agents it started still work.</td>
 				</tr>
 				<tr>
-					<td><span class="sw" style="background: #362a52; box-shadow: inset 0 0 0 1px #cba6f7"></span>Mauve</td>
-					<td>
-						Idle, waiting on a scheduled check: <svg class="g"><use href="#g-loop" /></svg> a loop or
-						<svg class="g"><use href="#g-clock" /></svg> a one-off, with a countdown.
-					</td>
+					<td><span class="sw" style="background: #94e2d5"></span>Teal</td>
+					<td>Finished a turn you have not looked at yet (· NEW).</td>
 				</tr>
 				<tr>
 					<td><span class="sw" style="background: #45475a"></span>Plain</td>
-					<td>Idle / done; the footer word carries the state.</td>
+					<td>Idle and seen; the footer word carries the state.</td>
 				</tr>
 			</table>
 			<p>
-				Blue and mauve need the herdr-agent-activity plugin for Herdr. Without it those workspaces stay plain.
+				Placement is the configuration: agents fill every key carrying this action, row-major, in Herdr's order
+				(spaces, then tabs). Plain shells are left out. Leave the action off a key to reserve it.
 			</p>
 			<p>
-				Placement is the configuration: workspaces fill every key carrying this action, row-major, in Herdr's
-				order. Leave the action off a key to reserve that key for something else.
+				A Scope key narrows the tiles (and the summary) to one space. With more agents than keys, the last two
+				keys become ← and → pagers; the arrow pointing toward the focused agent is accented.
 			</p>
 			<p>
-				With more workspaces than keys, the last two keys become ← and → pagers with a page indicator; the
-				arrow pointing toward the focused workspace is accented. When everything fits again they return to
-				being space tiles.
-			</p>
-			<p>
-				If Herdr is unreachable the deck shows HERDR OFFLINE, dims the last-known tiles, and goes inert until
-				the next good snapshot.
+				If herdr-core is unreachable the deck shows HERDR OFFLINE, dims the last-known tiles, and goes inert
+				until it answers again. A closed window is fine: tiles stay live, and a press opens it.
 			</p>
 		</details>
 		<p>This key has no settings.</p>

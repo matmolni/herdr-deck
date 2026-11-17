@@ -1,16 +1,17 @@
 /**
  * The control keys: what each one shows and what a press sends. The
  * controller owns timing, the Cycle index and settings persistence; this
- * module decides faces and talks to herdr through the injected bridge.
+ * module decides faces and talks to Herdr through the injected bridge.
  */
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename } from "node:path";
 
-import type { Bridge } from "./herdr";
+import { AppError, AppOffline } from "./app";
+import type { Bridge } from "./bridge";
+import { HcError } from "./hc";
 import { cycleText, cycleValues, DEFAULT_KEYS, parseKeys } from "./keys";
 import type { ControlFace } from "./render";
-import { HerdrApiError } from "./socket";
 import type { Target, TargetSetting } from "./state";
 
 export type ControlKind = "command" | "cycle" | "keys" | "newtab" | "text";
@@ -20,19 +21,13 @@ export type ControlSettings = TargetSetting & {
 	cwd?: string;
 	index?: number;
 	keys?: string;
-	submit?: boolean;
 	text?: string;
 	values?: string;
 };
 
-export type ControlBridge = Pick<Bridge, "createTab" | "promptAgent" | "sendInput" | "sendKeys" | "sendText">;
+export type ControlBridge = Pick<Bridge, "createTab" | "send" | "sendKeys">;
 
 export type Flash = { text: string; ok: boolean };
-
-export type PressDeps = {
-	bridge: ControlBridge;
-	raise: () => Promise<void>;
-};
 
 function keysSetting(settings: ControlSettings): string {
 	return settings.keys?.trim() || DEFAULT_KEYS;
@@ -46,13 +41,13 @@ function isDirectory(path: string): boolean {
 	return existsSync(path) && statSync(path).isDirectory();
 }
 
-/** The folder New Tab opens in: the chosen one, else the target pane's. */
+/** The folder New Tab opens in: the chosen one, else the target's. */
 export function newTabDir(settings: ControlSettings, target: Target | undefined): string {
 	const chosen = settings.cwd?.trim();
 	if (chosen) {
 		return expandHome(chosen);
 	}
-	return target?.ok ? (target.pane.cwd ?? "") : "";
+	return target?.ok ? target.term.cwd : "";
 }
 
 /** What a press of a text-sending key types, or "" when unset. */
@@ -61,7 +56,7 @@ export function sendText(kind: ControlKind, settings: ControlSettings, cycleValu
 		case "command":
 			return settings.command?.trim() ?? "";
 		case "text":
-			return settings.text ?? "";
+			return settings.text?.trim() ?? "";
 		case "cycle":
 			return cycleValue ? cycleText(settings.command ?? "", cycleValue) : "";
 		default:
@@ -117,18 +112,24 @@ export function controlFace(
 	}
 }
 
-/** Maps herdr's refusals to the words a key can show. */
-function failure(err: unknown): Flash {
-	switch (err instanceof HerdrApiError ? err.code : "") {
-		case "agent_blocked":
+/** Maps Herdr's refusals to the words a key can show. */
+export function failure(err: unknown): Flash {
+	if (err instanceof AppOffline) {
+		return { text: "HERDR CLOSED", ok: false };
+	}
+	if (err instanceof AppError) {
+		return { text: "FAILED", ok: false };
+	}
+	switch (err instanceof HcError ? err.kind : "") {
+		case "blocked":
 			return { text: "BLOCKED", ok: false };
-		case "agent_not_ready":
-		case "agent_not_found":
+		case "unavailable":
+		case "status_mismatch":
 			return { text: "NOT READY", ok: false };
-		case "invalid_key":
+		case "invalid_params":
 			return { text: "BAD KEY", ok: false };
-		case "pane_not_found":
-		case "workspace_not_found":
+		case "not_found":
+		case "finished":
 			return { text: "GONE", ok: false };
 		default:
 			return { text: "FAILED", ok: false };
@@ -137,24 +138,24 @@ function failure(err: unknown): Flash {
 
 /**
  * Sends one press. An agent waiting at a permission prompt gets no typed
- * text (herdr 0.8.2+ also refuses it server-side), but Send Keys still goes
- * through so esc can dismiss the prompt.
+ * text (the core refuses it too), but Send Keys still goes through so esc
+ * can dismiss the prompt.
  */
 export async function pressControl(
 	kind: ControlKind,
 	settings: ControlSettings,
 	target: Extract<Target, { ok: true }>,
-	deps: PressDeps,
+	bridge: ControlBridge,
 	cycleValue = "",
 ): Promise<Flash> {
-	const { pane } = target;
+	const { term } = target;
 	try {
 		if (kind === "keys") {
 			const parsed = parseKeys(keysSetting(settings));
 			if ("error" in parsed) {
 				return { text: "BAD KEY", ok: false };
 			}
-			await deps.bridge.sendKeys(pane.pane_id, parsed.keys);
+			await bridge.sendKeys(term.address, parsed.keys);
 			return { text: "SENT", ok: true };
 		}
 		if (kind === "newtab") {
@@ -162,25 +163,17 @@ export async function pressControl(
 			if (settings.cwd?.trim() && !isDirectory(dir)) {
 				return { text: "NO SUCH DIR", ok: false };
 			}
-			await deps.bridge.createTab(target.workspace.workspace_id, dir || undefined);
-			await deps.raise();
+			await bridge.createTab(term.spaceId, dir || undefined);
 			return { text: "OPENED", ok: true };
 		}
 		const text = sendText(kind, settings, cycleValue);
-		if (!text.trim()) {
+		if (!text) {
 			return { text: "NOT SET", ok: false };
 		}
-		if (pane.agent && pane.agent_status === "blocked") {
+		if (term.status === "blocked") {
 			return { text: "BLOCKED", ok: false };
 		}
-		const submit = kind !== "text" || settings.submit !== false;
-		if (!submit) {
-			await deps.bridge.sendText(pane.pane_id, text);
-		} else if (pane.agent) {
-			await deps.bridge.promptAgent(pane.pane_id, text);
-		} else {
-			await deps.bridge.sendInput(pane.pane_id, text);
-		}
+		await bridge.send(term.address, text);
 		return { text: "SENT", ok: true };
 	} catch (err) {
 		return failure(err);

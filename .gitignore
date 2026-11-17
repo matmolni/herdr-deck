@@ -7,4 +7,6 @@ go.work
 go.work.sum
 dist/
 e2e-out/
-e2e-out-plain/
+.e2e/
+plugin/profiles/
+e2e-out-live/

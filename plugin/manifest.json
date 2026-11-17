@@ -1,9 +1,9 @@
 {
 	"Name": "Herdr Deck",
-	"Description": "Idle isn't always done: Herdr Deck turns your Herdr workspaces into live Stream Deck keys that show which coding agents are blocked, working, still busy with subagents or background tasks, or waiting on a scheduled loop, and adds keys that send commands, text and key presses to them.",
-	"UUID": "com.resilientsoftware.herdrdeck",
-	"Author": "Thomas Rooney",
-	"Version": "1.0.0.0",
+	"Description": "Your Herdr agents on Stream Deck keys: which are blocked, erroring, working, busy with sub-agents, or finished with news you have not seen. Press a key to jump to that agent; the summary jumps to the one that needs you most. Built on herdr-core (hc) and the Herdr app.",
+	"UUID": "local.herdrdeck",
+	"Author": "Thomas Rooney & contributors",
+	"Version": "2.0.0.0",
 	"Icon": "icons/plugin",
 	"Category": "Herdr Deck",
 	"CategoryIcon": "icons/list-space",
@@ -21,12 +21,21 @@
 	"Nodejs": {
 		"Version": "24"
 	},
+	"Profiles": [
+		{
+			"Name": "profiles/Herdr Deck",
+			"DeviceType": 0,
+			"Readonly": false,
+			"DontAutoSwitchWhenInstalled": true,
+			"AutoInstall": true
+		}
+	],
 	"Actions": [
 		{
-			"Name": "Herdr Space",
-			"UUID": "com.resilientsoftware.herdrdeck.space",
+			"Name": "Herdr Agent",
+			"UUID": "local.herdrdeck.agent",
 			"Icon": "icons/list-space",
-			"Tooltip": "Live tile for a Herdr workspace; press to focus it. Green focused, yellow working, red blocked, blue busy in the background, mauve waiting on a timer. Extra workspaces page via arrow keys.",
+			"Tooltip": "Live tile for one Herdr agent; press to show it. Green shown, red blocked, peach error, yellow working, blue sub-agents busy, teal finished and unseen. Extra agents page via arrow keys.",
 			"Controllers": [
 				"Keypad"
 			],
@@ -37,30 +46,13 @@
 					"Image": "icons/space"
 				}
 			],
-			"PropertyInspectorPath": "ui/space.html"
-		},
-		{
-			"Name": "New Herdr Space",
-			"UUID": "com.resilientsoftware.herdrdeck.newspace",
-			"Icon": "icons/list-newspace",
-			"Tooltip": "Create a new Herdr workspace and focus it. Dims while Herdr is offline.",
-			"Controllers": [
-				"Keypad"
-			],
-			"SupportedInMultiActions": false,
-			"DisableAutomaticStates": true,
-			"States": [
-				{
-					"Image": "icons/newspace"
-				}
-			],
-			"PropertyInspectorPath": "ui/newspace.html"
+			"PropertyInspectorPath": "ui/agent.html"
 		},
 		{
 			"Name": "Agent Summary",
-			"UUID": "com.resilientsoftware.herdrdeck.summary",
+			"UUID": "local.herdrdeck.summary",
 			"Icon": "icons/list-summary",
-			"Tooltip": "Counts your workspaces by state; press to jump to the one that needs you most, blocked first.",
+			"Tooltip": "Counts your agents by state; press to jump to the one that needs you most, blocked first. Hold to switch between ring and list.",
 			"Controllers": [
 				"Keypad"
 			],
@@ -74,10 +66,78 @@
 			"PropertyInspectorPath": "ui/summary.html"
 		},
 		{
+			"Name": "Scope",
+			"UUID": "local.herdrdeck.scope",
+			"Icon": "icons/list-scope",
+			"Tooltip": "Cycles which agents the deck shows: all, or one Herdr space at a time.",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Image": "icons/scope"
+				}
+			],
+			"PropertyInspectorPath": "ui/scope.html"
+		},
+		{
+			"Name": "Open Herdr Deck",
+			"UUID": "local.herdrdeck.open",
+			"Icon": "icons/list-open",
+			"Tooltip": "Switches to the Herdr Deck profile; its Back key returns to wherever you came from.",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Image": "icons/open"
+				}
+			],
+			"PropertyInspectorPath": "ui/open.html"
+		},
+		{
+			"Name": "Back",
+			"UUID": "local.herdrdeck.back",
+			"Icon": "icons/list-back",
+			"Tooltip": "Returns to the profile you opened the Herdr Deck from.",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Image": "icons/back"
+				}
+			],
+			"PropertyInspectorPath": "ui/back.html"
+		},
+		{
+			"Name": "New Herdr Space",
+			"UUID": "local.herdrdeck.newspace",
+			"Icon": "icons/list-newspace",
+			"Tooltip": "Creates a Herdr space and shows it. Dims while Herdr is offline.",
+			"Controllers": [
+				"Keypad"
+			],
+			"SupportedInMultiActions": false,
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Image": "icons/newspace"
+				}
+			],
+			"PropertyInspectorPath": "ui/newspace.html"
+		},
+		{
 			"Name": "Slash Command",
-			"UUID": "com.resilientsoftware.herdrdeck.command",
+			"UUID": "local.herdrdeck.command",
 			"Icon": "icons/list-command",
-			"Tooltip": "Sends a slash command such as /review to the focused agent or a pinned workspace.",
+			"Tooltip": "Sends a slash command such as /review to the focused agent or a pinned one.",
 			"Controllers": [
 				"Keypad"
 			],
@@ -92,9 +152,9 @@
 		},
 		{
 			"Name": "Send Text",
-			"UUID": "com.resilientsoftware.herdrdeck.text",
+			"UUID": "local.herdrdeck.text",
 			"Icon": "icons/list-text",
-			"Tooltip": "Types a phrase into the focused agent or a pinned workspace, then presses Enter unless you turn it off.",
+			"Tooltip": "Pastes a phrase into the focused agent or a pinned one, then presses Enter.",
 			"Controllers": [
 				"Keypad"
 			],
@@ -109,9 +169,9 @@
 		},
 		{
 			"Name": "Send Keys",
-			"UUID": "com.resilientsoftware.herdrdeck.keys",
+			"UUID": "local.herdrdeck.keys",
 			"Icon": "icons/list-keys",
-			"Tooltip": "Sends key presses to the focused agent or a pinned workspace; esc by default, to interrupt.",
+			"Tooltip": "Sends key presses to the focused agent or a pinned one; esc by default, to interrupt.",
 			"Controllers": [
 				"Keypad"
 			],
@@ -126,9 +186,9 @@
 		},
 		{
 			"Name": "Cycle",
-			"UUID": "com.resilientsoftware.herdrdeck.cycle",
+			"UUID": "local.herdrdeck.cycle",
 			"Icon": "icons/list-cycle",
-			"Tooltip": "Each press sends the next value, such as /model opus, then sonnet, then haiku, to the focused agent or a pinned workspace.",
+			"Tooltip": "Each press sends the next value, such as /model opus, then sonnet, then haiku, to the focused agent or a pinned one.",
 			"Controllers": [
 				"Keypad"
 			],
@@ -143,9 +203,9 @@
 		},
 		{
 			"Name": "New Tab",
-			"UUID": "com.resilientsoftware.herdrdeck.newtab",
+			"UUID": "local.herdrdeck.newtab",
 			"Icon": "icons/list-newtab",
-			"Tooltip": "Opens a Herdr tab in the target pane's folder, or a folder you choose, and focuses it.",
+			"Tooltip": "Opens a Herdr tab in the target agent's space and folder, or a folder you choose.",
 			"Controllers": [
 				"Keypad"
 			],

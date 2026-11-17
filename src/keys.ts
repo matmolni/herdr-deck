@@ -1,7 +1,8 @@
 /**
  * Settings parsing for the Send Keys and Cycle actions. Key names follow
- * what herdr's pane.send_keys accepts; herdr rejects a whole request when
- * any key is unknown, so validation happens here, before a press.
+ * what herdr-core's terminal.keys accepts; the core rejects a whole request
+ * when any key is unknown, so the obvious mistakes are caught here, before
+ * a press, and the core has the final word on the rest.
  */
 
 export const DEFAULT_KEYS = "esc";
@@ -18,6 +19,12 @@ const NAMED_KEYS = new Set([
 	"down",
 	"left",
 	"right",
+	"home",
+	"end",
+	"pageup",
+	"pagedown",
+	"delete",
+	"insert",
 	...Array.from({ length: 12 }, (_, i) => `f${i + 1}`),
 ]);
 
@@ -37,7 +44,8 @@ function normaliseKey(token: string): string | undefined {
 	}
 	const base = MODIFIED.exec(key)?.[1];
 	if (base !== undefined && (NAMED_KEYS.has(base) || (isSingleChar(base) && base !== "+"))) {
-		return key;
+		// The core spells the Option key alt.
+		return key.replace(/^option\+/, "alt+");
 	}
 	return undefined;
 }

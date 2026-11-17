@@ -2,31 +2,30 @@
  * SVG key images. Palette is Catppuccin Mocha, matching Herdr's default
  * theme family.
  */
-import { activityItems, countdown, type FooterItem, parseActivity } from "./activity";
-import { footerRow } from "./glyphs";
-import type { GitInfo, Workspace } from "./herdr";
-import { type Counts, spaceName, type SpaceState } from "./state";
+import type { GitInfo } from "./bridge";
+import { type FooterItem, footerRow } from "./glyphs";
+import type { Term } from "./model";
+import { RAM_SVG } from "./ram";
+import type { AgentState, Counts } from "./state";
 
 const COL_BG = "#1e1e2e";
 const COL_SURFACE = "#313244";
 const COL_TEXT = "#cdd6f4";
 const COL_SUBTEXT = "#a6adc8";
 const COL_RED = "#f38ba8";
+const COL_PEACH = "#fab387";
 const COL_YELLOW = "#f9e2af";
 const COL_GREEN = "#a6e3a1";
 const COL_BLUE = "#89b4fa";
 const COL_MAUVE = "#cba6f7";
-/** Near-black mauve: waiting on a timer, calmer than the "busy" fields. */
-const COL_MAUVE_DARK = "#362a52";
 const COL_OVERLAY = "#6c7086";
 const COL_TEAL = "#94e2d5";
 
 export type TileOpts = {
 	dim?: boolean;
+	focused?: boolean;
 	footer?: string;
 	footerRed?: boolean;
-	/** Clock for activity countdowns; defaults to Date.now(). */
-	now?: number;
 };
 
 /**
@@ -50,46 +49,94 @@ function truncate(s: string, maxChars: number): string {
 }
 
 /**
- * The whole key background carries the state: green when the workspace is
- * focused, red when an agent is blocked, yellow when an agent is working,
- * blue when agents are idle but subagents or background tasks are still
- * running, near-black mauve with a mauve countdown when their only
- * activity is a scheduled check (both from
- * the optional herdr-agent-activity tokens), plain otherwise.
- * The footer names the state whenever colour alone would carry it: the
- * lifecycle word on plain tiles, activity pictograms with counts (or the
- * countdown) whenever there is some. Text mirrors how Herdr names the workspace, plus
- * where it is operating: repository and branch.
+ * The agent's name as large as a 72-pixel key allows: short names large,
+ * longer ones smaller, and names too long for one line split at a dash,
+ * space or dot into two ("user-" / "management") before anything is cut.
  */
-export function spaceTile(space: Workspace, info: GitInfo, opt: TileOpts): string {
+export function fitName(name: string): { lines: string[]; size: number } {
+	const chars = [...name];
+	if (chars.length <= 7) {
+		return { lines: [name], size: 34 };
+	}
+	if (chars.length <= 9) {
+		return { lines: [name], size: 28 };
+	}
+	if (chars.length <= 11) {
+		return { lines: [name], size: 23 };
+	}
+	let best: string[] | undefined;
+	for (let i = 1; i < chars.length - 1; i++) {
+		if (!/[-_. ]/.test(chars[i])) {
+			continue;
+		}
+		const head = chars.slice(0, chars[i] === " " ? i : i + 1).join("");
+		const tail = chars.slice(i + 1).join("");
+		const worst = Math.max([...head].length, [...tail].length);
+		if (worst <= 10 && (!best || worst < Math.max(...best.map((l) => [...l].length)))) {
+			best = [head, tail];
+		}
+	}
+	if (best) {
+		return { lines: best, size: 24 };
+	}
+	return { lines: [truncate(name, 12)], size: 21 };
+}
+
+/** Background for each state; the light fields take dark text. */
+const FIELD: Record<AgentState, string> = {
+	blocked: COL_RED,
+	error: COL_PEACH,
+	working: COL_YELLOW,
+	busy: COL_BLUE,
+	unseen: COL_TEAL,
+	idle: COL_BG,
+};
+
+/** The word naming the state, so it is never carried by colour alone. */
+function stateWord(agent: Term, state: AgentState): string {
+	switch (state) {
+		case "blocked":
+			return agent.kind ? agent.kind.toUpperCase() : "BLOCKED";
+		case "error":
+			return "ERROR";
+		case "working":
+			return agent.progress != null ? `WORKING ${agent.progress}%` : "WORKING";
+		case "unseen":
+			return `${(agent.status || "done").toUpperCase()} · NEW`;
+		default:
+			return (agent.status || "idle").toUpperCase();
+	}
+}
+
+/**
+ * One agent, sized for the MK.2's 72-pixel keys. The whole background
+ * carries its state: green while the window shows it, red blocked, peach
+ * error, yellow working, blue when its sub-agents still work, teal for a
+ * finished turn nobody has looked at, plain otherwise. Text: the space in
+ * the corner, the agent's name as large as it fits, its session title (or
+ * repository), and a footer naming the state.
+ */
+export function agentTile(agent: Term, state: AgentState, info: GitInfo, opt: TileOpts = {}): string {
 	let background = COL_BG;
 	let foreground = COL_TEXT;
 	let sub = COL_SUBTEXT;
-	let plain = true;
-	const activity = parseActivity(space.tokens);
 	if (!opt.dim) {
-		if (space.focused) {
-			[background, foreground, sub, plain] = [COL_GREEN, COL_BG, COL_SURFACE, false];
-		} else if (space.agent_status === "blocked") {
-			[background, foreground, sub, plain] = [COL_RED, COL_BG, COL_SURFACE, false];
-		} else if (space.agent_status === "working") {
-			[background, foreground, sub, plain] = [COL_YELLOW, COL_BG, COL_SURFACE, false];
-		} else if (activity?.state === "scheduled") {
-			[background, plain] = [COL_MAUVE_DARK, false];
-		} else if (activity) {
-			[background, foreground, sub, plain] = [COL_BLUE, COL_BG, COL_SURFACE, false];
+		background = opt.focused ? COL_GREEN : FIELD[state];
+		if (background !== COL_BG) {
+			[foreground, sub] = [COL_BG, COL_SURFACE];
 		}
 	}
-	const label = spaceName(space);
+	const second = agent.title || (info.repo !== agent.name ? info.repo : "");
 	let footer = opt.footer ?? "";
 	let items: FooterItem[] = [];
-	if (!footer && !opt.dim && activity) {
-		items = activityItems(activity, opt.now ?? Date.now());
+	if (!footer && !opt.dim) {
+		if (state === "busy") {
+			items = [{ glyph: "subagents", text: String(agent.subagents) }];
+		} else {
+			footer = stateWord(agent, state);
+		}
 	}
-	if (!footer && !items.length && plain && !opt.dim) {
-		footer = (space.agent_status || "unknown").toUpperCase();
-	}
-	const footerColor = opt.footerRed ? COL_RED : sub;
+	const footerColor = opt.footerRed ? (background === COL_RED ? COL_BG : COL_RED) : sub;
 
 	let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144">`;
 	if (background !== COL_BG) {
@@ -98,33 +145,35 @@ export function spaceTile(space: Workspace, info: GitInfo, opt: TileOpts): strin
 	if (opt.dim) {
 		svg += `<g opacity="0.45">`;
 	}
-	svg += `<text x="10" y="26" fill="${sub}" font-family="sans-serif" font-size="16" font-weight="700">${space.number}</text>`;
-	svg += `<text x="72" y="58" fill="${foreground}" font-family="sans-serif" font-size="20" font-weight="600" text-anchor="middle">${esc(truncate(label, 13))}</text>`;
-	if (info.repo) {
-		svg += `<text x="72" y="84" fill="${sub}" font-family="sans-serif" font-size="15" text-anchor="middle">${esc(truncate(info.repo, 16))}</text>`;
-	}
-	if (info.branch) {
-		svg += `<text x="72" y="106" fill="${sub}" font-family="sans-serif" font-size="15" text-anchor="middle">⎇ ${esc(truncate(info.branch, 15))}</text>`;
+	svg += `<text x="8" y="22" fill="${sub}" font-family="sans-serif" font-size="18" font-weight="700">${esc(truncate(agent.spaceName.toUpperCase(), 11))}</text>`;
+	const name = fitName(agent.name);
+	const two = name.lines.length === 2;
+	name.lines.forEach((line, i) => {
+		const y = two ? 58 + i * 26 : 68 + name.size / 3;
+		svg += `<text x="72" y="${round(y)}" fill="${foreground}" font-family="sans-serif" font-size="${name.size}" font-weight="700" text-anchor="middle">${esc(line)}</text>`;
+	});
+	if (second) {
+		svg += `<text x="72" y="${two ? 110 : 108}" fill="${sub}" font-family="sans-serif" font-size="18" text-anchor="middle">${esc(truncate(second, 13))}</text>`;
 	}
 	if (opt.dim) {
 		svg += `</g>`;
 	}
 	if (items.length) {
-		svg += footerRow(items, 124, background === COL_MAUVE_DARK ? COL_MAUVE : COL_BG);
+		svg += footerRow(items, 130, COL_BG);
 	} else if (footer) {
-		svg += `<text x="72" y="132" fill="${footerColor}" font-family="sans-serif" font-size="13" text-anchor="middle">${esc(footer)}</text>`;
+		svg += `<text x="72" y="138" fill="${footerColor}" font-family="sans-serif" font-size="19" font-weight="700" text-anchor="middle">${esc(truncate(footer, 12))}</text>`;
 	}
 	svg += `</svg>`;
 	return dataUrl(svg);
 }
 
 /** Summary order and colours: what needs you first. */
-const STATES: { state: Exclude<SpaceState, "none">; colour: string; word: string }[] = [
+const STATES: { state: AgentState; colour: string; word: string }[] = [
 	{ state: "blocked", colour: COL_RED, word: "BLOCKED" },
+	{ state: "error", colour: COL_PEACH, word: "ERROR" },
 	{ state: "working", colour: COL_YELLOW, word: "WORKING" },
-	{ state: "background", colour: COL_BLUE, word: "BUSY" },
-	{ state: "scheduled", colour: COL_MAUVE, word: "TIMER" },
-	{ state: "done", colour: COL_TEAL, word: "DONE" },
+	{ state: "busy", colour: COL_BLUE, word: "BUSY" },
+	{ state: "unseen", colour: COL_TEAL, word: "NEW" },
 	{ state: "idle", colour: COL_OVERLAY, word: "IDLE" },
 ];
 
@@ -134,7 +183,6 @@ export type SummaryOpts = {
 	dim?: boolean;
 	footer?: string;
 	footerRed?: boolean;
-	now?: number;
 };
 
 function polar(cx: number, cy: number, r: number, degrees: number): string {
@@ -165,63 +213,47 @@ function ring(counts: Counts | null, cx: number, cy: number, r: number, width: n
 	return svg;
 }
 
-/**
- * The summary footer says what to do next: blocked agents first, then
- * finished ones, then the soonest scheduled check.
- */
-function summaryFooter(counts: Counts, opt: SummaryOpts): string {
-	if (opt.footer) {
-		return text(72, 132, opt.footer, 13, opt.footerRed ? COL_RED : COL_SUBTEXT, 400);
-	}
-	if (counts.blocked) {
-		return text(72, 132, `${counts.blocked} BLOCKED`, 13, COL_RED, 700);
-	}
-	if (counts.done) {
-		return text(72, 132, `${counts.done} DONE`, 13, COL_TEAL, 700);
-	}
-	if (counts.nextAt !== null) {
-		const when = countdown(counts.nextAt, opt.now ?? Date.now()).replace(/^IN /, "");
-		return footerRow([{ glyph: counts.loop ? "loop" : "clock", text: when }], 124, COL_MAUVE);
-	}
-	return text(72, 132, counts.total ? "ALL BUSY" : "NO AGENTS", 13, COL_SUBTEXT, 400);
+/** Text that fits inside the ring's hole, or across a list key: a flash, or why there are no counts. */
+function centreMessage(message: string, colour: string): string {
+	const size = [...message].length <= 8 ? 17 : 14;
+	return text(72, 72 + size / 3, truncate(message, 11), size, colour, 700);
 }
 
 function summaryList(counts: Counts): string {
-	const rows = STATES.filter((s) => counts[s.state] > 0);
+	const rows = STATES.filter((s) => counts[s.state] > 0).slice(0, 5);
 	if (rows.length === 0) {
-		return text(72, 78, "NO AGENTS", 15, COL_OVERLAY, 600);
+		return centreMessage("NO AGENTS", COL_OVERLAY);
 	}
-	const pitch = 21.5;
+	const pitch = 27;
 	let cy = 72 - ((rows.length - 1) * pitch) / 2;
 	let svg = "";
 	for (const row of rows) {
-		svg += `<rect x="14" y="${round(cy - 6)}" width="12" height="12" rx="2" fill="${row.colour}"/>`;
-		svg += `<text x="58" y="${round(cy + 6)}" fill="${COL_TEXT}" font-family="sans-serif" font-size="17" font-weight="700" text-anchor="end">${counts[row.state]}</text>`;
-		svg += `<text x="66" y="${round(cy + 5)}" fill="${COL_SUBTEXT}" font-family="sans-serif" font-size="13">${row.word}</text>`;
+		svg += `<rect x="6" y="${round(cy - 9)}" width="18" height="18" rx="3" fill="${row.colour}"/>`;
+		svg += `<text x="58" y="${round(cy + 8)}" fill="${COL_TEXT}" font-family="sans-serif" font-size="24" font-weight="700" text-anchor="end">${counts[row.state]}</text>`;
+		svg += `<text x="64" y="${round(cy + 6)}" fill="${COL_SUBTEXT}" font-family="sans-serif" font-size="16" font-weight="700">${row.word}</text>`;
 		cy += pitch;
 	}
 	return svg;
 }
 
 /**
- * One key counting every workspace that runs an agent, by state. Without
- * counts (connecting, offline) it draws an empty ring and the footer only,
- * never stale numbers.
+ * One key counting every agent in scope, by state: a ring filling the key
+ * with the total in its hole, or a list of the non-zero states. Colours
+ * carry the meaning, so there is no footer; a press's feedback (FOCUSING…,
+ * ALL CLEAR) and the reason for missing counts (CONNECTING, OFFLINE) show
+ * in the centre instead. Without counts there are never stale numbers.
  */
 export function summaryTile(counts: Counts | null, look: SummaryLook, opt: SummaryOpts = {}): string {
 	let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144">`;
 	if (opt.dim) {
 		svg += `<g opacity="0.45">`;
 	}
+	const message = opt.footer ? centreMessage(opt.footer, opt.footerRed ? COL_RED : COL_TEXT) : "";
 	if (look === "list" && counts) {
-		svg += summaryList(counts);
-		if (opt.footer) {
-			svg += text(72, 140, opt.footer, 11, opt.footerRed ? COL_RED : COL_SUBTEXT, 400);
-		}
+		svg += message || summaryList(counts);
 	} else {
-		svg += ring(counts, 72, 62, 40, 16);
-		svg += text(72, 74, counts ? String(counts.total) : "–", 34, COL_TEXT, 700);
-		svg += counts ? summaryFooter(counts, opt) : text(72, 132, opt.footer ?? "", 13, opt.footerRed ? COL_RED : COL_SUBTEXT, 400);
+		svg += ring(counts, 72, 72, 55, 22);
+		svg += message || text(72, 88, counts ? String(counts.total) : "–", 46, COL_TEXT, 700);
 	}
 	if (opt.dim) {
 		svg += `</g>`;
@@ -234,22 +266,24 @@ export type ControlFace = {
 	caption: string;
 	value: string;
 	footer: string;
-	tone: "blue" | "green";
+	tone: "blue" | "green" | "mauve";
 	dim?: boolean;
 	flash?: { text: string; ok: boolean };
 };
 
+const TONE: Record<ControlFace["tone"], string> = { blue: COL_BLUE, green: COL_GREEN, mauve: COL_MAUVE };
+
 /** Splits a long value onto two lines at a space, when one exists. */
 function valueLines(value: string): string[] {
 	const chars = [...value];
-	if (chars.length <= 11) {
+	if (chars.length <= 9) {
 		return [value];
 	}
-	const cut = value.lastIndexOf(" ", 12);
+	const cut = value.lastIndexOf(" ", 10);
 	if (cut > 0) {
-		return [truncate(value.slice(0, cut), 12), truncate(value.slice(cut + 1).trim(), 12)];
+		return [truncate(value.slice(0, cut), 10), truncate(value.slice(cut + 1).trim(), 10)];
 	}
-	return [truncate(value, 13)];
+	return [truncate(value, 10)];
 }
 
 /**
@@ -258,28 +292,28 @@ function valueLines(value: string): string[] {
  * replaces the footer briefly after a press.
  */
 export function controlTile(face: ControlFace): string {
-	const colour = face.tone === "green" ? COL_GREEN : COL_BLUE;
+	const colour = TONE[face.tone];
 	let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144">`;
 	if (face.dim) {
 		svg += `<g opacity="0.45">`;
 	}
-	svg += `<text x="10" y="24" fill="${COL_SUBTEXT}" font-family="sans-serif" font-size="13" font-weight="700">${esc(truncate(face.caption.toUpperCase(), 16))}</text>`;
+	svg += `<text x="8" y="22" fill="${COL_SUBTEXT}" font-family="sans-serif" font-size="16" font-weight="700">${esc(truncate(face.caption.toUpperCase(), 13))}</text>`;
 	const lines = valueLines(face.value);
 	if (lines.length === 2) {
-		svg += text(72, 70, lines[0], 20, colour, 700);
-		svg += text(72, 95, lines[1], 20, colour, 700);
+		svg += text(72, 66, lines[0], 24, colour, 700);
+		svg += text(72, 94, lines[1], 24, colour, 700);
 	} else {
 		const length = [...lines[0]].length;
-		const size = length <= 1 ? 64 : length <= 5 ? 34 : length <= 8 ? 26 : 20;
+		const size = length <= 1 ? 64 : length <= 4 ? 40 : length <= 7 ? 30 : 24;
 		svg += text(72, 74 + size / 3, lines[0], size, colour, 700);
 	}
 	if (face.dim) {
 		svg += `</g>`;
 	}
 	if (face.flash) {
-		svg += text(72, 128, truncate(face.flash.text, 18), 13, face.flash.ok ? COL_GREEN : COL_RED, 700);
+		svg += text(72, 135, truncate(face.flash.text, 14), 17, face.flash.ok ? COL_GREEN : COL_RED, 700);
 	} else if (face.footer) {
-		svg += text(72, 128, truncate(face.footer, 18), 13, COL_SUBTEXT, 400);
+		svg += text(72, 135, truncate(face.footer, 14), 17, COL_SUBTEXT, 700);
 	}
 	svg += `</svg>`;
 	return dataUrl(svg);
@@ -295,7 +329,7 @@ function round(n: number): number {
 
 /**
  * One of the two pager controls: a large arrow with the page indicator
- * below. accent highlights the arrow when the focused space lies in its
+ * below. accent highlights the arrow when the focused agent lies in its
  * direction; dim marks it inert while offline.
  */
 export function pagerTile(left: boolean, current: number, total: number, accent: boolean, dim: boolean): string {
@@ -306,12 +340,26 @@ export function pagerTile(left: boolean, current: number, total: number, accent:
 		svg += `<g opacity="0.45">`;
 	}
 	svg += `<text x="72" y="82" fill="${arrowColor}" font-family="sans-serif" font-size="58" font-weight="700" text-anchor="middle">${arrow}</text>`;
-	svg += `<text x="72" y="124" fill="${COL_SUBTEXT}" font-family="sans-serif" font-size="18" text-anchor="middle">${current}/${total}</text>`;
+	svg += `<text x="72" y="128" fill="${COL_SUBTEXT}" font-family="sans-serif" font-size="24" font-weight="700" text-anchor="middle">${current}/${total}</text>`;
 	if (dim) {
 		svg += `</g>`;
 	}
 	svg += `</svg>`;
 	return dataUrl(svg);
+}
+
+/** Back to the profile the deck was opened from. */
+export function backTile(): string {
+	let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144">`;
+	svg += `<path d="M86 30L50 64L86 98" fill="none" stroke="${COL_TEXT}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>`;
+	svg += text(72, 134, "BACK", 20, COL_SUBTEXT, 700);
+	svg += `</svg>`;
+	return dataUrl(svg);
+}
+
+/** The way into the Herdr Deck profile: the plugin's own ram icon. */
+export function openTile(): string {
+	return dataUrl(RAM_SVG);
 }
 
 export function emptyTile(): string {
@@ -326,7 +374,7 @@ export function newSpaceTile(dim: boolean): string {
 		svg += `<g opacity="0.45">`;
 	}
 	svg += `<text x="72" y="86" fill="${COL_GREEN}" font-family="sans-serif" font-size="64" font-weight="600" text-anchor="middle">+</text>`;
-	svg += `<text x="72" y="124" fill="${COL_SUBTEXT}" font-family="sans-serif" font-size="15" text-anchor="middle">NEW SPACE</text>`;
+	svg += `<text x="72" y="130" fill="${COL_SUBTEXT}" font-family="sans-serif" font-size="18" font-weight="700" text-anchor="middle">NEW SPACE</text>`;
 	if (dim) {
 		svg += `</g>`;
 	}
@@ -336,10 +384,10 @@ export function newSpaceTile(dim: boolean): string {
 
 function messageTile(lines: string[], color: string): string {
 	let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144">`;
-	let y = 78 - 14 * (lines.length - 1);
+	let y = 80 - 15 * (lines.length - 1);
 	for (const line of lines) {
-		svg += `<text x="72" y="${y}" fill="${color}" font-family="sans-serif" font-size="17" font-weight="600" text-anchor="middle">${esc(line)}</text>`;
-		y += 28;
+		svg += `<text x="72" y="${y}" fill="${color}" font-family="sans-serif" font-size="20" font-weight="700" text-anchor="middle">${esc(truncate(line, 11))}</text>`;
+		y += 30;
 	}
 	svg += `</svg>`;
 	return dataUrl(svg);
@@ -349,8 +397,8 @@ export function connectingTile(): string {
 	return messageTile(["HERDR", "CONNECTING"], COL_OVERLAY);
 }
 
-export function noSpacesTile(): string {
-	return messageTile(["NO SPACES", "OPEN HERDR"], COL_OVERLAY);
+export function noAgentsTile(scope: string): string {
+	return messageTile(["NO AGENTS", scope === "ALL" ? "IN HERDR" : `IN ${scope.toUpperCase()}`], COL_OVERLAY);
 }
 
 export function offlineTile(): string {

@@ -1,187 +1,143 @@
 /**
- * What the snapshot means for the summary and control keys: each
- * workspace's state, the counts across them, which workspace needs
- * attention next, and which pane a control key's press goes to.
+ * What the snapshot means for the keys: each agent's state, the counts
+ * across them, which agent needs attention next, the scope filter, and
+ * which terminal a control key's press goes to.
  */
-import { parseActivity } from "./activity";
-import type { Pane, Snapshot, Workspace } from "./herdr";
+import type { Snapshot, Term } from "./model";
 
-export type SpaceState = "background" | "blocked" | "done" | "idle" | "none" | "scheduled" | "working";
+/**
+ * One state per agent, first match wins: blocked, error, working, busy
+ * (idle but its sub-agents still work), unseen (a finished turn the
+ * person has not looked at yet), idle.
+ */
+export type AgentState = "blocked" | "busy" | "error" | "idle" | "unseen" | "working";
 
-export type Counts = Record<Exclude<SpaceState, "none">, number> & {
-	total: number;
-	nextAt: number | null;
-	loop: boolean;
-};
+export type Counts = Record<AgentState, number> & { total: number };
 
 export type TargetSetting = { target?: string; targetLabel?: string };
 
 export type Target =
 	| {
 			ok: true;
-			pane: Pane;
-			workspace: Workspace;
+			term: Term;
 			pinned: boolean;
 			footer: string;
 			repin?: { target: string; targetLabel: string };
 	  }
 	| { ok: false; reason: "gone" | "none"; footer: string };
 
-function noAgent(): Target {
-	return { ok: false, reason: "none", footer: "NO AGENT" };
-}
-
-function gone(): Target {
-	return { ok: false, reason: "gone", footer: "GONE" };
-}
-
-export function spaceName(space: Workspace): string {
-	return space.label || `Space ${space.number}`;
-}
-
-function panesOf(snapshot: Snapshot, space: Workspace): Pane[] {
-	return snapshot.panes.filter((pane) => pane.workspace_id === space.workspace_id);
-}
-
-export function spaceState(space: Workspace, snapshot: Snapshot): SpaceState {
-	// herdr reports plain shells as "unknown"; only workspaces running an agent count.
-	if (space.agent_status === "unknown" && !panesOf(snapshot, space).some((pane) => pane.agent)) {
-		return "none";
+export function agentState(agent: Term): AgentState {
+	switch (agent.status) {
+		case "blocked":
+			return "blocked";
+		case "error":
+			return "error";
+		case "working":
+			return "working";
 	}
-	if (space.agent_status === "blocked" || space.agent_status === "working") {
-		return space.agent_status;
+	if (agent.subagents > 0) {
+		return "busy";
 	}
-	const activity = parseActivity(space.tokens);
-	if (activity) {
-		return activity.state === "scheduled" ? "scheduled" : "background";
-	}
-	return space.agent_status === "done" ? "done" : "idle";
+	return agent.turn > agent.seen ? "unseen" : "idle";
 }
 
-export function countStates(snapshot: Snapshot): Counts {
-	const counts: Counts = {
-		blocked: 0,
-		working: 0,
-		background: 0,
-		scheduled: 0,
-		done: 0,
-		idle: 0,
-		total: 0,
-		nextAt: null,
-		loop: false,
-	};
-	for (const space of snapshot.workspaces) {
-		const state = spaceState(space, snapshot);
-		if (state === "none") {
-			continue;
-		}
-		counts[state]++;
+/** Agents within the scope: one space's, or every space's when scope is "". */
+export function scoped(snapshot: Snapshot, scope: string): Term[] {
+	return scope ? snapshot.agents.filter((agent) => agent.spaceId === scope) : snapshot.agents;
+}
+
+export function countStates(agents: Term[]): Counts {
+	const counts: Counts = { blocked: 0, error: 0, working: 0, busy: 0, unseen: 0, idle: 0, total: 0 };
+	for (const agent of agents) {
+		counts[agentState(agent)]++;
 		counts.total++;
-		const activity = parseActivity(space.tokens);
-		if (activity?.nextAt != null && (counts.nextAt === null || activity.nextAt < counts.nextAt)) {
-			counts.nextAt = activity.nextAt;
-			counts.loop = activity.loop;
-		}
 	}
 	return counts;
 }
 
-function byNumber(a: Workspace, b: Workspace): number {
-	return a.number - b.number || a.workspace_id.localeCompare(b.workspace_id);
+/** The focused terminal, when the window is open and shows one. */
+export function focusedAddress(snapshot: Snapshot): string {
+	return snapshot.focus?.terminal ?? "";
 }
 
-function focusedSpace(snapshot: Snapshot): Workspace | undefined {
-	return (
-		snapshot.workspaces.find((space) => space.workspace_id === snapshot.focused_workspace_id) ??
-		snapshot.workspaces.find((space) => space.focused)
-	);
-}
-
-export function attentionQueue(snapshot: Snapshot): string[] {
-	const focusedId = focusedSpace(snapshot)?.workspace_id;
-	const spaces = snapshot.workspaces.filter((space) => space.workspace_id !== focusedId).sort(byNumber);
+/**
+ * Agents that need the person, most urgent first: blocked, then errors,
+ * then finished turns nobody has looked at; each in Herdr's order,
+ * skipping the agent already focused.
+ */
+export function attentionQueue(agents: Term[], focused: string): string[] {
 	const queue: string[] = [];
-	for (const wanted of ["blocked", "done", "idle"] as const) {
-		for (const space of spaces) {
-			if (spaceState(space, snapshot) === wanted) {
-				queue.push(space.workspace_id);
+	for (const wanted of ["blocked", "error", "unseen"] as const) {
+		for (const agent of agents) {
+			if (agent.address !== focused && agentState(agent) === wanted) {
+				queue.push(agent.address);
 			}
 		}
 	}
 	return queue;
 }
 
+/** The scope after this one: all, then each space that has agents, then all again. */
+export function nextScope(snapshot: Snapshot, scope: string): string {
+	const withAgents = snapshot.spaces.filter((space) => snapshot.agents.some((agent) => agent.spaceId === space.id));
+	const ids = ["", ...withAgents.map((space) => space.id)];
+	const at = ids.indexOf(scope);
+	return ids[(at + 1) % ids.length];
+}
+
+export function scopeName(snapshot: Snapshot | undefined, scope: string): string {
+	if (!scope) {
+		return "ALL";
+	}
+	return snapshot?.spaces.find((space) => space.id === scope)?.name ?? "GONE";
+}
+
 /**
- * The focused pane of a focused workspace; otherwise the pane its active
- * tab last focused, else its first pane. A plain shell gives way to the
- * workspace's agent when exactly one pane runs one.
+ * The focused terminal; a plain shell gives way to its tab's agent when
+ * exactly one runs there.
  */
-function targetPane(snapshot: Snapshot, space: Workspace, focused: boolean): Pane | undefined {
-	const panes = panesOf(snapshot, space);
-	const byId = (id: string | undefined) => (id ? panes.find((pane) => pane.pane_id === id) : undefined);
-	const lastFocused = snapshot.layouts?.find((layout) => layout.tab_id === space.active_tab_id)?.focused_pane_id;
-	const candidate = (focused ? byId(snapshot.focused_pane_id) : undefined) ?? byId(lastFocused) ?? panes[0];
-	if (candidate && !candidate.agent) {
-		const agents = panes.filter((pane) => pane.agent);
+function focusedTarget(snapshot: Snapshot): Term | undefined {
+	const focus = snapshot.focus;
+	if (!focus) {
+		return undefined;
+	}
+	const term = snapshot.terms.find((t) => t.address === focus.terminal);
+	if (term && term.status === null) {
+		const agents = snapshot.agents.filter((agent) => agent.tabId === term.tabId);
 		if (agents.length === 1) {
 			return agents[0];
 		}
 	}
-	return candidate;
-}
-
-function pinnedSpace(
-	snapshot: Snapshot,
-	setting: TargetSetting,
-	trustId: boolean,
-): { space: Workspace; repin?: { target: string; targetLabel: string } } | undefined {
-	const { target, targetLabel } = setting;
-	const byId = snapshot.workspaces.find((space) => space.workspace_id === target);
-	if (byId && (trustId || !targetLabel || spaceName(byId) === targetLabel)) {
-		return { space: byId };
-	}
-	if (!targetLabel) {
-		return undefined;
-	}
-	// Number-derived names ("Space 2") shift when herdr renumbers, so only a
-	// real label can carry a pin to another workspace.
-	const byLabel = snapshot.workspaces.filter((space) => space.label === targetLabel);
-	if (byLabel.length !== 1) {
-		return undefined;
-	}
-	return { space: byLabel[0], repin: { target: byLabel[0].workspace_id, targetLabel } };
+	return term;
 }
 
 /**
- * Herdr reuses workspace ids after a restart, so an untrusted pin only
- * holds while the stored label still matches. trustId says the caller has
- * watched this id continuously since it last matched, which covers a
- * label that drifts with the workspace's working directory.
+ * A pinned key stores the terminal's address and its "Space / Tab". Core
+ * addresses are never reused, so the address holds while it lives; once it
+ * is gone, the key re-pins to the one agent now shown at the same place.
  */
-export function resolveTarget(snapshot: Snapshot, setting: TargetSetting, trustId = false): Target {
-	const focused = focusedSpace(snapshot);
+export function resolveTarget(snapshot: Snapshot, setting: TargetSetting): Target {
 	if (!setting.target) {
-		const pane = focused && targetPane(snapshot, focused, true);
-		if (!focused || !pane) {
-			return noAgent();
+		const term = focusedTarget(snapshot);
+		if (!term) {
+			return { ok: false, reason: "none", footer: snapshot.focus ? "NO AGENT" : "HERDR CLOSED" };
 		}
-		return { ok: true, pane, workspace: focused, pinned: false, footer: `> ${spaceName(focused)}` };
+		return { ok: true, term, pinned: false, footer: `> ${term.name}` };
 	}
-	const pinned = pinnedSpace(snapshot, setting, trustId);
-	if (!pinned) {
-		return gone();
+	const byAddress = snapshot.terms.find((term) => term.address === setting.target);
+	if (byAddress) {
+		return { ok: true, term: byAddress, pinned: true, footer: `# ${byAddress.name}` };
 	}
-	const { space, repin } = pinned;
-	const pane = targetPane(snapshot, space, space === focused);
-	if (!pane) {
-		return noAgent();
+	const byPlace = setting.targetLabel ? snapshot.agents.filter((agent) => agent.where === setting.targetLabel) : [];
+	if (byPlace.length !== 1) {
+		return { ok: false, reason: "gone", footer: "GONE" };
 	}
+	const term = byPlace[0];
 	return {
 		ok: true,
-		pane,
-		workspace: space,
+		term,
 		pinned: true,
-		footer: `#${space.number} ${spaceName(space)}`,
-		...(repin ? { repin } : {}),
+		footer: `# ${term.name}`,
+		repin: { target: term.address, targetLabel: term.where },
 	};
 }

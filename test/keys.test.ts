@@ -16,7 +16,7 @@ describe("parseKeys", () => {
 			keys: ["escape", "return", "space", "backspace", "f1", "f12"],
 		});
 		expect(parseKeys("control+d alt+Enter meta+x option+b shift+up ctrl+space ctrl+[")).toEqual({
-			keys: ["control+d", "alt+enter", "meta+x", "option+b", "shift+up", "ctrl+space", "ctrl+["],
+			keys: ["control+d", "alt+enter", "meta+x", "alt+b", "shift+up", "ctrl+space", "ctrl+["],
 		});
 	});
 
@@ -25,9 +25,10 @@ describe("parseKeys", () => {
 		expect(parseKeys("y / é")).toEqual({ keys: ["y", "/", "é"] });
 	});
 
-	test("rejects keys herdr does not accept", () => {
+	test("rejects keys herdr-core does not accept", () => {
 		expect(parseKeys("S-Tab")).toEqual({ error: "unsupported key S-Tab" });
-		expect(parseKeys("home")).toEqual({ error: "unsupported key home" });
+		expect(parseKeys("cmd+x")).toEqual({ error: "unsupported key cmd+x" });
+		expect(parseKeys("home end pageup delete")).toEqual({ keys: ["home", "end", "pageup", "delete"] });
 		expect(parseKeys("esc, bogus")).toEqual({ error: "unsupported key bogus" });
 		for (const token of ["f13", "f0", "ctrl+", "ctrl++", "ctrl+cc", "ctrl-c", "^c", "ctrl+shift+tab", "hyper+a", "<esc>"]) {
 			expect(parseKeys(token)).toEqual({ error: `unsupported key ${token}` });

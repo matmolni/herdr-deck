@@ -5,9 +5,10 @@
  * the same everywhere and take the footer's tint. Each glyph is authored in
  * a 24-unit box.
  */
-import type { FooterItem } from "./activity";
-
 export type GlyphName = "clock" | "loop" | "monitor" | "shell" | "subagents";
+
+/** One footer item: a pictogram followed by a short count or word. */
+export type FooterItem = { glyph: GlyphName; text: string };
 
 const GLYPH: Record<GlyphName, string> = {
 	// Robot head with knocked-out eyes and an antenna.

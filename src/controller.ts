@@ -1,39 +1,58 @@
 import type { JsonObject } from "@elgato/utils";
 
-import { parseActivity } from "./activity";
-import { type ControlKind, controlFace, type ControlSettings, type Flash, pressControl } from "./controls";
-import { type Bridge, gitInfoFor, raiseClient, type Snapshot, workingDir, type Workspace } from "./herdr";
+import { type Bridge, gitInfoFor } from "./bridge";
+import { type ControlKind, controlFace, type ControlSettings, type Flash, failure, pressControl } from "./controls";
 import { cycleValues } from "./keys";
 import { Assignment, clamp, pageCount, pageOf, pagerActive, pageSize, visibleRange } from "./layout";
+import type { Snapshot, Term } from "./model";
 import {
+	agentTile,
+	backTile,
 	connectingTile,
 	controlTile,
 	emptyTile,
 	newSpaceTile,
-	noSpacesTile,
+	noAgentsTile,
 	offlineTile,
+	openTile,
 	pagerTile,
-	spaceTile,
 	type SummaryLook,
 	summaryTile,
 } from "./render";
 import { Backoff, Coalescer, pollDue, SUBSCRIBE_BACKOFF_CAP_TICKS } from "./schedule";
-import { attentionQueue, countStates, resolveTarget, spaceName, type Target } from "./state";
+import {
+	agentState,
+	attentionQueue,
+	countStates,
+	focusedAddress,
+	nextScope,
+	resolveTarget,
+	scopeName,
+	scoped,
+	type Target,
+} from "./state";
 
 const OFFLINE_AFTER_FAILURES = 3;
-const COUNTDOWN_REFRESH_TICKS = 15;
-const FOCUS_PENDING_TIMEOUT_MS = 5000;
+const FOCUS_PENDING_TIMEOUT_MS = 8000;
 const FOCUS_FAILURE_FLASH_MS = 1000;
 const FLASH_OK_MS = 900;
 const FLASH_FAIL_MS = 1500;
+/** terminal.send can hold a press for a person's draft; SENDING… shows meanwhile. */
+const SENDING_MAX_MS = 75_000;
 const EVENT_DEBOUNCE_MS = 75;
 const EVENT_MIN_GAP_MS = 300;
+/** Holding the summary at least this long switches it between ring and list. */
+export const LONG_PRESS_MS = 500;
 
-export type KeyKind = ControlKind | "newSpace" | "space" | "summary";
+/** The profile bundled with the plugin, as the manifest names it. */
+export const DECK_PROFILE = "profiles/Herdr Deck";
+
+export type KeyKind = ControlKind | "agent" | "back" | "newSpace" | "open" | "scope" | "summary";
 
 /** The parts of a Stream Deck key action the controller drives. */
 export type KeyHandle = {
 	readonly coordinates?: Readonly<{ column: number; row: number }>;
+	readonly deviceId?: string;
 	setImage(image?: string): Promise<void>;
 	setSettings(settings: JsonObject): Promise<void>;
 	showAlert(): Promise<void>;
@@ -41,15 +60,7 @@ export type KeyHandle = {
 
 export type BridgeLike = Pick<
 	Bridge,
-	| "createTab"
-	| "createWorkspace"
-	| "focusWorkspace"
-	| "promptAgent"
-	| "sendInput"
-	| "sendKeys"
-	| "sendText"
-	| "snapshot"
-	| "subscribeChanges"
+	"createSpace" | "createTab" | "focus" | "focusAgent" | "send" | "sendKeys" | "snapshot" | "subscribeChanges"
 >;
 
 export type Logger = { error(message: string): void; info(message: string): void };
@@ -57,12 +68,15 @@ export type Logger = { error(message: string): void; info(message: string): void
 export type ControllerOptions = {
 	bridge: BridgeLike;
 	log: Logger;
-	raise?: () => Promise<void>;
+	/** Switches a device to a bundled profile, or back to the previous one when profile is undefined. */
+	switchProfile?: (deviceId: string, profile?: string) => Promise<void>;
+	/** Persists the scope across restarts (plugin-wide settings). */
+	saveScope?: (scope: string) => void;
 	/** Run the 1 Hz poll/subscribe loop; tests drive refresh() instead. */
 	tick?: boolean;
 };
 
-type Role = "inert" | "newSpace" | "pagerLeft" | "pagerRight" | "space";
+type Role = "agent" | "inert" | "newSpace" | "pagerLeft" | "pagerRight";
 
 type Instance = {
 	handle: KeyHandle;
@@ -79,51 +93,50 @@ function isControl(kind: KeyKind): kind is ControlKind {
 }
 
 /**
- * Mirrors the Herdr session onto every participating key: the spaces grid
- * (stable slots, state backgrounds, the dynamic two-key pager), the summary
- * keys, and the control keys. Keys opt in by carrying an
- * action; the grid only ever uses keys carrying the Herdr Space action.
+ * Mirrors the Herdr session onto every participating key: the agent grid
+ * (stable slots, state backgrounds, the dynamic two-key pager), summary,
+ * scope and navigation keys, and the control keys. Keys opt in by carrying
+ * an action; the grid only ever uses keys carrying the Herdr Agent action.
  */
 export class DeckController {
 	private readonly assigned = new Map<string, string>();
-	private readonly assignment = new Assignment();
+	private assignment = new Assignment();
 	private readonly bridge: BridgeLike;
 	private readonly cycleIndex = new Map<string, number>();
-	private readonly downs = new Set<string>();
-	/** Bumped whenever herdr may have restarted, which can reuse workspace ids. */
-	private epoch = 0;
+	/** Key-down times, so a key-up knows how long the key was held. */
+	private readonly downs = new Map<string, number>();
 	private everConnected = false;
+	private failedAddress = "";
 	private failedUntil = 0;
-	private failedWS = "";
 	private failures = 0;
 	private readonly flashes = new Map<string, { flash: Flash; until: number }>();
 	private readonly instances = new Map<string, Instance>();
-	private lastFocusedWS = "";
+	private lastFocused = "";
 	private readonly log: Logger;
 	private page = 0;
-	private pendingFocusWS = "";
+	private pendingFocus = "";
 	private pendingSince = 0;
 	private polling = false;
-	private readonly raise: () => Promise<void>;
 	private readonly refreshSoon = new Coalescer(EVENT_DEBOUNCE_MS, () => void this.poll(), EVENT_MIN_GAP_MS);
 	private readonly rendered = new Map<string, string>();
 	private readonly resubscribe = new Backoff(SUBSCRIBE_BACKOFF_CAP_TICKS);
 	private readonly roles = new Map<string, Role>();
+	private readonly saveScope: (scope: string) => void;
+	private scope = "";
 	private sending: Promise<void> = Promise.resolve();
 	private snapshot: Snapshot | undefined;
 	private subscribeFailing = false;
 	private subscribed = false;
 	private subscribing = false;
 	private readonly summaryTargets = new Map<string, string>();
-	private ticks = 0;
+	private readonly switchProfile: (deviceId: string, profile?: string) => Promise<void>;
 	private ticksSincePoll = 0;
-	/** Pinned keys whose workspace id has been seen continuously, as "id@epoch". */
-	private readonly verified = new Map<string, string>();
 
 	constructor(opts: ControllerOptions) {
 		this.bridge = opts.bridge;
 		this.log = opts.log;
-		this.raise = opts.raise ?? raiseClient;
+		this.switchProfile = opts.switchProfile ?? (async () => {});
+		this.saveScope = opts.saveScope ?? (() => {});
 		if (opts.tick !== false) {
 			setInterval(() => this.tick(), 1000);
 		}
@@ -141,21 +154,39 @@ export class DeckController {
 	}
 
 	public keyDown(id: string): void {
-		this.downs.add(id);
+		this.downs.set(id, Date.now());
 	}
 
-	/** Acts once per press; a key-up without its key-down is ignored. */
+	/** Acts once per press, on key-up; a key-up without its key-down is ignored. */
 	public keyUp(id: string): void {
-		if (!this.downs.delete(id)) {
+		const downAt = this.downs.get(id);
+		if (downAt === undefined) {
 			return;
 		}
+		this.downs.delete(id);
 		const inst = this.instances.get(id);
 		if (!inst) {
 			return;
 		}
-		if (inst.kind === "summary") {
-			this.pressSummary(id);
-			return;
+		switch (inst.kind) {
+			case "summary":
+				if (Date.now() - downAt >= LONG_PRESS_MS) {
+					this.toggleLook(id, inst);
+				} else {
+					this.pressSummary(id);
+				}
+				return;
+			case "open":
+				this.openDeck(inst);
+				return;
+			case "back":
+				if (inst.handle.deviceId) {
+					this.switchProfile(inst.handle.deviceId).catch((err) => this.log.error(`back failed: ${err}`));
+				}
+				return;
+			case "scope":
+				this.cycleScope();
+				return;
 		}
 		if (isControl(inst.kind)) {
 			this.pressControl(id, inst, inst.kind);
@@ -170,15 +201,15 @@ export class DeckController {
 				this.page++;
 				this.render();
 				break;
-			case "space": {
-				const workspaceId = this.assigned.get(id);
-				if (workspaceId) {
-					this.startFocus(workspaceId);
+			case "agent": {
+				const address = this.assigned.get(id);
+				if (address) {
+					this.startFocus(address);
 				}
 				break;
 			}
 			case "newSpace":
-				void this.createWorkspace(id);
+				void this.createSpace(id);
 				break;
 			default:
 				break;
@@ -197,9 +228,24 @@ export class DeckController {
 		this.assigned.delete(id);
 		this.downs.delete(id);
 		this.flashes.delete(id);
-		this.verified.delete(id);
 		this.summaryTargets.delete(id);
 		this.render();
+	}
+
+	/** Restores the scope saved in the plugin's settings. */
+	public setScope(scope: string): void {
+		if (scope === this.scope) {
+			return;
+		}
+		this.scope = scope;
+		this.assignment = new Assignment();
+		this.page = 0;
+		this.render();
+	}
+
+	/** Pin choices for the property inspector: every agent, by where Herdr shows it. */
+	public targetItems(): { label: string; value: string }[] {
+		return (this.snapshot?.agents ?? []).map((agent) => ({ label: agent.where, value: agent.address }));
 	}
 
 	public updateSettings(id: string, settings: JsonObject): void {
@@ -211,14 +257,6 @@ export class DeckController {
 		this.render();
 	}
 
-	/** Pin choices for the property inspector, named exactly as targets store them. */
-	public workspaceItems(): { label: string; value: string }[] {
-		if (!this.snapshot) {
-			return [];
-		}
-		return sortedSpaces(this.snapshot).map((space) => ({ label: spaceName(space), value: space.workspace_id }));
-	}
-
 	private activeFlash(id: string): Flash | undefined {
 		const entry = this.flashes.get(id);
 		if (entry && Date.now() < entry.until) {
@@ -228,14 +266,26 @@ export class DeckController {
 		return undefined;
 	}
 
-	private async createWorkspace(id: string): Promise<void> {
+	private agentsInScope(): Term[] {
+		return this.snapshot ? scoped(this.snapshot, this.scope) : [];
+	}
+
+	private async createSpace(id: string): Promise<void> {
 		try {
-			await this.bridge.createWorkspace();
-			await this.raise();
+			await this.bridge.createSpace();
 		} catch (err) {
 			await this.instances.get(id)?.handle.showAlert();
-			this.log.error(`create workspace failed: ${err}`);
+			this.log.error(`create space failed: ${err}`);
 		}
+	}
+
+	private cycleScope(): void {
+		if (!this.ready() || !this.snapshot) {
+			return;
+		}
+		const next = nextScope(this.snapshot, this.scope);
+		this.setScope(next);
+		this.saveScope(next);
 	}
 
 	/**
@@ -252,7 +302,6 @@ export class DeckController {
 				() => this.refreshSoon.trigger(),
 				() => {
 					this.subscribed = false;
-					this.epoch++;
 				},
 			)
 			.then(
@@ -261,7 +310,7 @@ export class DeckController {
 					this.subscribing = false;
 					this.subscribeFailing = false;
 					this.resubscribe.reset();
-					this.log.info("herdr: subscribed to session events");
+					this.log.info("herdr: subscribed to herdr-core events");
 					this.refreshSoon.trigger();
 				},
 				(err) => {
@@ -275,45 +324,48 @@ export class DeckController {
 			);
 	}
 
-	private flash(id: string, flash: Flash): void {
-		const ms = flash.ok ? FLASH_OK_MS : FLASH_FAIL_MS;
+	private flash(id: string, flash: Flash, ms = flash.ok ? FLASH_OK_MS : FLASH_FAIL_MS): void {
 		this.flashes.set(id, { flash, until: Date.now() + ms });
 		this.render();
 		setTimeout(() => this.render(), ms + 50);
 	}
 
-	private async focus(workspaceId: string): Promise<void> {
+	private async focus(address: string): Promise<void> {
 		try {
-			await this.bridge.focusWorkspace(workspaceId);
-			await this.raise();
+			await this.bridge.focusAgent(address);
+			void this.pollFocus();
 		} catch (err) {
-			this.pendingFocusWS = "";
-			this.failedWS = workspaceId;
+			this.pendingFocus = "";
+			this.failedAddress = address;
 			this.failedUntil = Date.now() + FOCUS_FAILURE_FLASH_MS;
 			this.render();
-			this.log.error(`focus ${workspaceId} failed: ${err}`);
+			this.log.error(`focus ${address} failed: ${err}`);
 			setTimeout(() => this.render(), FOCUS_FAILURE_FLASH_MS + 100);
 		}
 	}
 
 	/** FOCUSING… while a requested focus is unconfirmed, FAILED briefly after an error. */
-	private focusFeedback(space: Workspace): { footer?: string; footerRed?: boolean } {
+	private focusFeedback(address: string): { footer?: string; footerRed?: boolean } {
 		const now = Date.now();
-		if (space.workspace_id === this.failedWS && now < this.failedUntil) {
-			return { footer: "FAILED · TRY AGAIN", footerRed: true };
+		if (address === this.failedAddress && now < this.failedUntil) {
+			return { footer: "FAILED", footerRed: true };
 		}
-		if (space.workspace_id === this.pendingFocusWS && !space.focused && now - this.pendingSince < FOCUS_PENDING_TIMEOUT_MS) {
+		const focused = this.snapshot ? focusedAddress(this.snapshot) : "";
+		if (address === this.pendingFocus && address !== focused && now - this.pendingSince < FOCUS_PENDING_TIMEOUT_MS) {
 			return { footer: "FOCUSING…" };
 		}
 		return {};
 	}
 
-	private focusedWorkspaceId(): string {
-		return this.snapshot?.workspaces.find((space) => space.focused)?.workspace_id ?? "";
+	private offline(): boolean {
+		return this.failures >= OFFLINE_AFTER_FAILURES;
 	}
 
-	private hasCountdown(): boolean {
-		return Boolean(this.snapshot?.workspaces.some((space) => parseActivity(space.tokens)?.nextAt));
+	private openDeck(inst: Instance): void {
+		if (!inst.handle.deviceId) {
+			return;
+		}
+		this.switchProfile(inst.handle.deviceId, DECK_PROFILE).catch((err) => this.log.error(`open deck failed: ${err}`));
 	}
 
 	private orderedInstances(kind: KeyKind): [string, Instance][] {
@@ -335,30 +387,41 @@ export class DeckController {
 		this.ticksSincePoll = 0;
 		try {
 			const snapshot = await this.bridge.snapshot();
-			if (this.failures >= OFFLINE_AFTER_FAILURES) {
+			if (this.offline()) {
 				this.log.info("herdr: reachable again");
 			}
 			this.failures = 0;
 			this.everConnected = true;
 			this.snapshot = snapshot;
-			if (this.pendingFocusWS) {
-				const arrived = this.focusedWorkspaceId() === this.pendingFocusWS;
-				if (arrived || Date.now() - this.pendingSince > FOCUS_PENDING_TIMEOUT_MS) {
-					this.pendingFocusWS = "";
-				}
-			}
+			this.settlePendingFocus();
 			this.render();
 		} catch (err) {
 			this.failures++;
-			this.epoch++;
-			// Keep the last good frame through two failed polls to avoid
-			// flicker.
+			// Keep the last good frame through two failed polls to avoid flicker.
 			if (this.failures === OFFLINE_AFTER_FAILURES) {
 				this.log.info(`herdr: offline: ${err}`);
 				this.render();
 			}
 		} finally {
 			this.polling = false;
+		}
+	}
+
+	/** Between full refreshes, only the window's focus is asked for. */
+	private async pollFocus(): Promise<void> {
+		if (!this.snapshot || this.offline()) {
+			return;
+		}
+		try {
+			const focus = await this.bridge.focus();
+			const before = JSON.stringify(this.snapshot.focus);
+			if (this.snapshot && JSON.stringify(focus) !== before) {
+				this.snapshot = { ...this.snapshot, focus };
+				this.settlePendingFocus();
+				this.render();
+			}
+		} catch {
+			// The next full refresh reports trouble.
 		}
 	}
 
@@ -383,25 +446,29 @@ export class DeckController {
 			const next = (index + 1) % values.length;
 			this.cycleIndex.set(id, next);
 			this.persist(id, inst, { ...inst.settings, index: next });
-			this.render();
 		}
-		// One send at a time: herdr writes a prompt's Enter about 300 ms after
-		// its text, so overlapping prompts would interleave in the agent's input.
-		this.sending = this.sending.then(async () => {
-			const flash = await pressControl(kind, settings, target, { bridge: this.bridge, raise: this.raise }, cycleValue);
-			if (!flash.ok) {
-				this.log.info(`${kind} press on ${target.pane.pane_id}: ${flash.text}`);
-			}
-			this.flash(id, flash);
-		}).catch((err) => this.log.error(`${kind} press failed: ${err}`));
+		this.flash(id, { text: kind === "newtab" ? "OPENING…" : "SENDING…", ok: true }, SENDING_MAX_MS);
+		// One press at a time: overlapping pastes would interleave in the agent's input.
+		this.sending = this.sending
+			.then(async () => {
+				const flash = await pressControl(kind, settings, target, this.bridge, cycleValue);
+				if (!flash.ok) {
+					this.log.info(`${kind} press on ${target.term.address}: ${flash.text}`);
+				}
+				this.flash(id, flash);
+			})
+			.catch((err) => {
+				this.flash(id, failure(err));
+				this.log.error(`${kind} press failed: ${err}`);
+			});
 	}
 
-	/** Jumps to the next workspace that needs attention: blocked, then done, then idle. */
+	/** Jumps to the agent that needs the person most: blocked, then error, then unseen. */
 	private pressSummary(id: string): void {
 		if (!this.ready() || !this.snapshot) {
 			return;
 		}
-		const next = attentionQueue(this.snapshot)[0];
+		const next = attentionQueue(this.agentsInScope(), focusedAddress(this.snapshot))[0];
 		if (!next) {
 			this.flash(id, { text: "ALL CLEAR", ok: true });
 			return;
@@ -411,18 +478,109 @@ export class DeckController {
 	}
 
 	private ready(): boolean {
-		return this.everConnected && this.snapshot !== undefined && this.failures < OFFLINE_AFTER_FAILURES;
+		return this.everConnected && this.snapshot !== undefined && !this.offline();
 	}
 
 	private render(): void {
-		this.renderSpaces();
+		this.renderAgents();
 		this.renderSummaries();
+		this.renderNavigation();
 		this.renderControls();
+	}
+
+	private renderAgents(): void {
+		for (const key of this.roles.keys()) {
+			this.roles.set(key, "inert");
+		}
+		this.assigned.clear();
+
+		const ready = this.ready();
+		for (const [id, inst] of this.orderedInstances("newSpace")) {
+			if (ready) {
+				this.roles.set(id, "newSpace");
+			}
+			this.setImage(id, inst, newSpaceTile(!ready));
+		}
+		const ordered = this.orderedInstances("agent");
+		if (ordered.length === 0) {
+			return;
+		}
+
+		if (!this.everConnected || this.snapshot === undefined) {
+			this.setImage(...ordered[0], connectingTile());
+			for (const [id, inst] of ordered.slice(1)) {
+				this.setImage(id, inst, emptyTile());
+			}
+			return;
+		}
+
+		const offline = this.offline();
+		const agents = this.agentsInScope();
+		if (agents.length === 0 && !offline) {
+			this.setImage(...ordered[0], noAgentsTile(scopeName(this.snapshot, this.scope)));
+			for (const [id, inst] of ordered.slice(1)) {
+				this.setImage(id, inst, emptyTile());
+			}
+			return;
+		}
+
+		const byAddress = new Map(agents.map((agent) => [agent.address, agent]));
+		const slots = this.assignment.update(agents.map((agent) => agent.address));
+
+		const keys = ordered.length;
+		const pagerOn = pagerActive(slots.length, keys);
+		const size = pageSize(keys, pagerOn);
+		const count = pageCount(slots.length, size);
+
+		const focused = focusedAddress(this.snapshot);
+		if (focused && focused !== this.lastFocused) {
+			const index = slots.indexOf(focused);
+			if (index >= 0) {
+				this.page = pageOf(index, size);
+			}
+		}
+		this.lastFocused = focused;
+		this.page = clamp(this.page, count);
+
+		const focusedIndex = slots.indexOf(focused);
+		const [start, end] = visibleRange(this.page, size, slots.length);
+		const visible = slots.slice(start, end);
+
+		const contentKeys = pagerOn ? ordered.slice(0, keys - 2) : ordered;
+		for (const [i, [id, inst]] of contentKeys.entries()) {
+			if (i >= visible.length) {
+				this.setImage(id, inst, emptyTile());
+				continue;
+			}
+			const agent = byAddress.get(visible[i]) as Term;
+			const opt = { dim: offline, focused: agent.address === focused, footer: undefined as string | undefined, footerRed: false };
+			if (!offline) {
+				this.roles.set(id, "agent");
+				this.assigned.set(id, agent.address);
+				Object.assign(opt, this.focusFeedback(agent.address));
+			}
+			const info = gitInfoFor(agent.cwd, () => this.render());
+			this.setImage(id, inst, agentTile(agent, agentState(agent), info, opt));
+		}
+		if (pagerOn) {
+			const [leftId, left] = ordered[keys - 2];
+			const [rightId, right] = ordered[keys - 1];
+			const focusedPage = focusedIndex >= 0 ? pageOf(focusedIndex, size) : -1;
+			if (!offline) {
+				this.roles.set(leftId, "pagerLeft");
+				this.roles.set(rightId, "pagerRight");
+			}
+			this.setImage(leftId, left, pagerTile(true, this.page + 1, count, focusedPage >= 0 && focusedPage < this.page, offline));
+			this.setImage(rightId, right, pagerTile(false, this.page + 1, count, focusedPage > this.page, offline));
+		}
+		if (offline) {
+			this.setImage(...ordered[0], offlineTile());
+		}
 	}
 
 	private renderControls(): void {
 		const connecting = !this.everConnected || this.snapshot === undefined;
-		const offline = this.failures >= OFFLINE_AFTER_FAILURES;
+		const offline = this.offline();
 		for (const [id, inst] of this.instances) {
 			if (!isControl(inst.kind)) {
 				continue;
@@ -439,103 +597,39 @@ export class DeckController {
 		}
 	}
 
-	private renderSpaces(): void {
-		for (const key of this.roles.keys()) {
-			this.roles.set(key, "inert");
-		}
-		this.assigned.clear();
-
-		const ready = this.ready();
-		for (const [id, inst] of this.orderedInstances("newSpace")) {
-			if (ready) {
-				this.roles.set(id, "newSpace");
+	/** Back, Open Herdr Deck and Scope. */
+	private renderNavigation(): void {
+		const live = this.ready() && this.snapshot !== undefined;
+		for (const [id, inst] of this.instances) {
+			switch (inst.kind) {
+				case "back":
+					this.setImage(id, inst, backTile());
+					break;
+				case "open":
+					this.setImage(id, inst, openTile());
+					break;
+				case "scope": {
+					const n = this.agentsInScope().length;
+					this.setImage(
+						id,
+						inst,
+						controlTile({
+							caption: "scope",
+							value: scopeName(this.snapshot, this.scope),
+							footer: live ? `${n} AGENT${n === 1 ? "" : "S"}` : this.offline() ? "OFFLINE" : "",
+							tone: "mauve",
+							dim: !live,
+						}),
+					);
+					break;
+				}
 			}
-			this.setImage(id, inst, newSpaceTile(!ready));
-		}
-		const ordered = this.orderedInstances("space");
-		if (ordered.length === 0) {
-			return;
-		}
-
-		if (!this.everConnected || this.snapshot === undefined) {
-			this.setImage(...ordered[0], connectingTile());
-			for (const [id, inst] of ordered.slice(1)) {
-				this.setImage(id, inst, emptyTile());
-			}
-			return;
-		}
-
-		const offline = this.failures >= OFFLINE_AFTER_FAILURES;
-		const spaces = sortedSpaces(this.snapshot);
-		if (spaces.length === 0 && !offline) {
-			this.setImage(...ordered[0], noSpacesTile());
-			for (const [id, inst] of ordered.slice(1)) {
-				this.setImage(id, inst, emptyTile());
-			}
-			return;
-		}
-
-		const byId = new Map(spaces.map((space) => [space.workspace_id, space]));
-		const slots = this.assignment.update(spaces.map((space) => space.workspace_id));
-
-		const keys = ordered.length;
-		const pagerOn = pagerActive(slots.length, keys);
-		const size = pageSize(keys, pagerOn);
-		const count = pageCount(slots.length, size);
-
-		const focusedWS = this.focusedWorkspaceId();
-		if (focusedWS && focusedWS !== this.lastFocusedWS) {
-			const index = slots.indexOf(focusedWS);
-			if (index >= 0) {
-				this.page = pageOf(index, size);
-			}
-		}
-		this.lastFocusedWS = focusedWS;
-		this.page = clamp(this.page, count);
-
-		const focusedIndex = slots.indexOf(focusedWS);
-		const [start, end] = visibleRange(this.page, size, slots.length);
-		const visible = slots.slice(start, end);
-
-		const contentKeys = pagerOn ? ordered.slice(0, keys - 2) : ordered;
-		for (const [i, [id, inst]] of contentKeys.entries()) {
-			if (i >= visible.length) {
-				this.setImage(id, inst, emptyTile());
-				continue;
-			}
-			const space = byId.get(visible[i]) as Workspace;
-			const opt = { dim: offline, footer: "", footerRed: false };
-			if (!offline) {
-				this.roles.set(id, "space");
-				this.assigned.set(id, space.workspace_id);
-				Object.assign(opt, this.focusFeedback(space));
-			}
-			const info = gitInfoFor(workingDir(this.snapshot, space), () => this.render());
-			this.setImage(id, inst, spaceTile(space, info, opt));
-		}
-		if (pagerOn) {
-			const [leftId, left] = ordered[keys - 2];
-			const [rightId, right] = ordered[keys - 1];
-			const focusedPage = focusedIndex >= 0 ? pageOf(focusedIndex, size) : -1;
-			if (!offline) {
-				this.roles.set(leftId, "pagerLeft");
-				this.roles.set(rightId, "pagerRight");
-			}
-			this.setImage(
-				leftId,
-				left,
-				pagerTile(true, this.page + 1, count, focusedPage >= 0 && focusedPage < this.page, offline),
-			);
-			this.setImage(rightId, right, pagerTile(false, this.page + 1, count, focusedPage > this.page, offline));
-		}
-		if (offline) {
-			this.setImage(...ordered[0], offlineTile());
 		}
 	}
 
 	private renderSummaries(): void {
 		const connecting = !this.everConnected || this.snapshot === undefined;
-		const offline = this.failures >= OFFLINE_AFTER_FAILURES;
+		const offline = this.offline();
 		for (const [id, inst] of this.instances) {
 			if (inst.kind !== "summary") {
 				continue;
@@ -548,13 +642,9 @@ export class DeckController {
 				image = summaryTile(null, look, { dim: true, footer: "OFFLINE", footerRed: true });
 			} else {
 				const flash = this.activeFlash(id);
-				const target = this.snapshot!.workspaces.find((space) => space.workspace_id === this.summaryTargets.get(id));
-				const feedback = flash
-					? { footer: flash.text, footerRed: !flash.ok }
-					: target
-						? this.focusFeedback(target)
-						: {};
-				image = summaryTile(countStates(this.snapshot!), look, feedback);
+				const target = this.summaryTargets.get(id);
+				const feedback = flash ? { footer: flash.text, footerRed: !flash.ok } : target ? this.focusFeedback(target) : {};
+				image = summaryTile(countStates(this.agentsInScope()), look, feedback);
 			}
 			this.setImage(id, inst, image);
 		}
@@ -568,28 +658,33 @@ export class DeckController {
 		inst.handle.setImage(image).catch(() => this.rendered.delete(id));
 	}
 
-	private startFocus(workspaceId: string): void {
-		this.pendingFocusWS = workspaceId;
+	private settlePendingFocus(): void {
+		if (this.pendingFocus && this.snapshot) {
+			const arrived = focusedAddress(this.snapshot) === this.pendingFocus;
+			if (arrived || Date.now() - this.pendingSince > FOCUS_PENDING_TIMEOUT_MS) {
+				this.pendingFocus = "";
+			}
+		}
+	}
+
+	private startFocus(address: string): void {
+		this.pendingFocus = address;
 		this.pendingSince = Date.now();
 		this.render();
-		void this.focus(workspaceId);
+		void this.focus(address);
 	}
 
 	/**
 	 * Resolves a control key's target and keeps its pin current: a re-pin
-	 * after herdr reused the id, or the workspace's latest name while the id
-	 * has been watched continuously.
+	 * once the pinned terminal is gone, or the place it moved to while alive.
 	 */
 	private targetFor(id: string, inst: Instance): Target {
 		const settings = inst.settings as ControlSettings;
-		const trusted = Boolean(settings.target) && this.verified.get(id) === `${settings.target}@${this.epoch}`;
-		const target = resolveTarget(this.snapshot!, settings, trusted);
+		const target = resolveTarget(this.snapshot!, settings);
 		if (target.ok && target.pinned) {
-			const workspaceId = target.repin?.target ?? target.workspace.workspace_id;
-			const name = spaceName(target.workspace);
-			this.verified.set(id, `${workspaceId}@${this.epoch}`);
-			if (settings.target !== workspaceId || settings.targetLabel !== name) {
-				this.persist(id, inst, { ...inst.settings, target: workspaceId, targetLabel: name });
+			const pin = target.repin ?? { target: target.term.address, targetLabel: target.term.where };
+			if (settings.target !== pin.target || settings.targetLabel !== pin.targetLabel) {
+				this.persist(id, inst, { ...inst.settings, ...pin });
 			}
 		}
 		return target;
@@ -602,17 +697,15 @@ export class DeckController {
 		this.ticksSincePoll++;
 		if (pollDue(this.subscribed, this.ticksSincePoll)) {
 			void this.poll();
-		}
-		// Activity countdowns ("17M") age without any herdr event; repaint
-		// periodically while one is on screen. Unchanged keys are
-		// deduplicated by setImage.
-		this.ticks++;
-		if (this.ticks % COUNTDOWN_REFRESH_TICKS === 0 && this.hasCountdown()) {
-			this.render();
+		} else {
+			void this.pollFocus();
 		}
 	}
-}
 
-function sortedSpaces(snapshot: Snapshot): Workspace[] {
-	return [...snapshot.workspaces].sort((a, b) => a.number - b.number || a.workspace_id.localeCompare(b.workspace_id));
+	/** Ring to list and back; the look is saved with the key. */
+	private toggleLook(id: string, inst: Instance): void {
+		const look: SummaryLook = inst.settings.look === "list" ? "ring" : "list";
+		this.persist(id, inst, { ...inst.settings, look });
+		this.render();
+	}
 }

@@ -4,19 +4,20 @@
 set -eu
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
-uuid="com.resilientsoftware.herdrdeck.sdPlugin"
+uuid="local.herdrdeck.sdPlugin"
 
-[ "$(uname -s)" = "Darwin" ] || { echo "the Elgato Stream Deck app is macOS/Windows only; this script covers macOS" >&2; exit 1; }
+[ "$(uname -s)" = "Darwin" ] || { echo "this script covers the Elgato app on macOS" >&2; exit 1; }
 
-(cd "$repo" && npm install --no-audit --no-fund --silent && npm run --silent build)
+(cd "$repo" && npm install --no-audit --no-fund --silent && npm run --silent build && node scripts/make-profile.mjs >/dev/null)
 
 target="$HOME/Library/Application Support/com.elgato.StreamDeck/Plugins/$uuid"
 mkdir -p "$target"
-cp -R "$repo/plugin/manifest.json" "$repo/plugin/icons" "$repo/plugin/bin" "$repo/plugin/ui" "$target/"
-
-# Record where herdr lives, since the host may run with a minimal PATH; the
-# plugin also probes the official install locations and ps on its own.
-command -v herdr > "$target/herdr-path.txt" 2>/dev/null || true
+cp -R "$repo/plugin/manifest.json" "$repo/plugin/icons" "$repo/plugin/bin" "$repo/plugin/ui" "$repo/plugin/profiles" "$target/"
 
 echo "installed to $target"
-echo "restart the Stream Deck app to pick it up"
+# A running copy keeps the old code; Stream Deck relaunches a plugin that exits.
+if pkill -f "$uuid/bin/plugin.mjs" 2>/dev/null; then
+	echo "restarted the running plugin"
+else
+	echo "restart the Stream Deck app to pick it up"
+fi
