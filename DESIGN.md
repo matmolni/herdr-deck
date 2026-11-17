@@ -53,8 +53,9 @@ Each agent is in exactly one state, first match wins:
 | idle | anything else | plain `#1E1E2E` | the status word |
 
 The agent the window shows turns light grey `#D4D6DC`, and its state moves to
-a full-width bar behind the footer word in the state's colour (dark with light
-text when idle), so a selected agent that blocks or finishes still says so.
+a full-width bar behind the footer word in the state's colour, so a selected
+agent that blocks, errors or works still says so. Idle and seen agents have no
+colour of their own, so they get no bar: plain grey selected, plain dark not.
 This only applies while Herdr is the app in front (`lsappinfo`, once a second
 with the focus check, about 10 ms); in any other app every key shows just its
 state. When that cannot be told, Herdr counts as in front.

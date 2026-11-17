@@ -138,11 +138,12 @@ describe("the selected agent", () => {
 		expect(image).toMatch(/fill="#1e1e2e"[^>]*>PERMISSION</);
 	});
 
-	test("an idle one gets a dark bar with light text", () => {
+	test("an idle or done one is plain light grey, with no bar", () => {
 		const rss = agent(session(), "t5");
 		const image = svg(agentTile(rss, "idle", info, { focused: true }));
-		expect(image).toContain('<rect x="0" y="116" width="144" height="28" fill="#1e1e2e"/>');
-		expect(image).toMatch(/fill="#cdd6f4"[^>]*>IDLE</);
+		expect(image).toContain('<rect width="144" height="144" fill="#d4d6dc"/>');
+		expect(image).not.toContain('y="116"');
+		expect(image).toMatch(/fill="#313244"[^>]*>IDLE</);
 	});
 
 	test("keys that are not selected have no bar", () => {

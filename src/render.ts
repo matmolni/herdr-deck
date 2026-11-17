@@ -208,8 +208,9 @@ export function agentTile(agent: Term, state: AgentState, info: GitInfo, opt: Ti
 			footer = stateWord(agent, state);
 		}
 	}
-	// The selected agent keeps its status on a full-width bar along the bottom.
-	const bar = opt.focused && !opt.dim ? (opt.footerRed ? COL_BG : FIELD[state]) : undefined;
+	// The selected agent keeps a status colour on a full-width bar along the
+	// bottom; idle and seen have no colour of their own, so they get none.
+	const bar = opt.focused && !opt.dim && FIELD[state] !== COL_BG ? (opt.footerRed ? COL_BG : FIELD[state]) : undefined;
 	const barInk = bar === COL_BG ? COL_TEXT : COL_BG;
 	const footerColor = opt.footerRed ? (background === COL_RED ? COL_BG : COL_RED) : bar ? barInk : sub;
 
