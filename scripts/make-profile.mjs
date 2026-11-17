@@ -2,7 +2,7 @@
  * Generates the profile bundled with the plugin,
  * plugin/profiles/Herdr Deck.streamDeckProfile, for the 15-key Stream Deck:
  *
- *   Back     Summary  Scope    Agent    Agent
+ *   Back     Summary  Scope    Esc      New Tab     <- utility row
  *   Agent    Agent    Agent    Agent    Agent
  *   Agent    Agent    Agent    Agent    Agent
  *
@@ -28,7 +28,7 @@ function uuid(name) {
 	return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
-function action(key, coordinate) {
+function action(key, coordinate, settings = {}) {
 	const meta = MANIFEST.Actions.find((a) => a.UUID === `${MANIFEST.UUID}.${key}`);
 	if (!meta) {
 		throw new Error(`no action ${key} in the manifest`);
@@ -39,19 +39,27 @@ function action(key, coordinate) {
 		Name: meta.Name,
 		Plugin: { Name: MANIFEST.Name, UUID: MANIFEST.UUID, Version: MANIFEST.Version },
 		Resources: null,
-		Settings: {},
+		Settings: settings,
 		State: 0,
 		States: [{}],
 		UUID: meta.UUID,
 	};
 }
 
-const layout = { "0,0": "back", "1,0": "summary", "2,0": "scope" };
+/** The top row is utilities; the agents get the two rows below, ten keys. */
+const layout = {
+	"0,0": ["back"],
+	"1,0": ["summary"],
+	"2,0": ["scope"],
+	"3,0": ["keys", { keys: "esc" }],
+	"4,0": ["newtab"],
+};
 const actions = {};
 for (let row = 0; row < 3; row++) {
 	for (let col = 0; col < 5; col++) {
 		const at = `${col},${row}`;
-		actions[at] = action(layout[at] ?? "agent", at);
+		const [key, settings] = layout[at] ?? ["agent"];
+		actions[at] = action(key, at, settings);
 	}
 }
 

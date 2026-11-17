@@ -53,7 +53,8 @@ idle. The footer always names the state in words.
 ## The bundled profile and the Back key
 
 The plugin ships a **Herdr Deck** profile for the 15-key Stream Deck
-(Back · Summary · Scope, then twelve agent tiles). Stream Deck offers to install
+(a utility row of Back · Summary · Scope · Interrupt (`esc`) · New Tab, then the
+agents on the two rows below). Stream Deck offers to install
 it with the plugin.
 
 A plugin can switch to its own bundled profiles, and calling

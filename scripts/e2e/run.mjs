@@ -193,13 +193,19 @@ const pluginEnv = {
 	...(LIVE ? {} : { HC_SESSION: SESSION, XDG_STATE_HOME: coreEnv.XDG_STATE_HOME, HERDR_APP_HOME: appHome }),
 };
 
-// The bundled profile's layout: Back, Summary, Scope, then twelve agent tiles.
-const LAYOUT = { "0,0": "back", "1,0": "summary", "2,0": "scope" };
+// The bundled profile's layout: a utility row, then ten agent tiles.
+const LAYOUT = {
+	"0,0": ["back"],
+	"1,0": ["summary"],
+	"2,0": ["scope"],
+	"3,0": ["keys", { keys: "esc" }],
+	"4,0": ["newtab"],
+};
 const keys = [];
 for (let row = 0; row < 3; row++) {
 	for (let column = 0; column < 5; column++) {
-		const kind = LAYOUT[`${column},${row}`] ?? "agent";
-		keys.push({ context: `k${column}${row}`, kind, column, row });
+		const [kind, settings = {}] = LAYOUT[`${column},${row}`] ?? ["agent"];
+		keys.push({ context: `k${column}${row}`, kind, column, row, settings });
 	}
 }
 const tile = (column, row) => `k${column}${row}`;
@@ -281,9 +287,9 @@ try {
 
 	await phase("place the bundled profile", async () => {
 		for (const key of keys) {
-			host.willAppear({ context: key.context, action: UUID(key.kind), coordinates: { column: key.column, row: key.row } });
+			host.willAppear({ context: key.context, action: UUID(key.kind), coordinates: { column: key.column, row: key.row }, settings: key.settings });
 		}
-		await host.waitFor(() => !text(tile(3, 0)).includes("CONNECTING") && text(tile(3, 0)), 8000, "first agent tile");
+		await host.waitFor(() => !text(tile(0, 1)).includes("CONNECTING") && text(tile(0, 1)), 8000, "first agent tile");
 		await sleep(LIVE ? 2500 : 1500);
 		await host.waitForQuiet(800, 8000);
 		board("01-placed", LIVE ? "live: your Herdr" : "sandbox: placed");
@@ -292,7 +298,7 @@ try {
 			await host.waitFor(() => text(tile(2, 0)).includes("TAP FOR ALL"), 3000, "picker open");
 			await host.waitForQuiet(500, 5000);
 			board("02-picker", "live: scope picker");
-			await host.press(tile(3, 0));
+			await host.press(tile(0, 1));
 			await host.waitFor(() => !text(tile(2, 0)).includes("TAP FOR ALL"), 3000, "picker closed");
 			await host.waitForQuiet(500, 5000);
 			board("03-first-space", "live: first space picked");
@@ -306,15 +312,17 @@ try {
 			check("live agents render", agentTiles.length > 0, `${agentTiles.length} agent tiles`);
 			return;
 		}
-		check("agents fill in Herdr's order", text(tile(3, 0)).includes(">cms<") && text(tile(4, 0)).includes(">ios<") && text(tile(0, 1)).includes(">cart<") && text(tile(1, 1)).includes(">rss<"));
+		check("agents fill in Herdr's order", text(tile(0, 1)).includes(">cms<") && text(tile(1, 1)).includes(">ios<") && text(tile(2, 1)).includes(">cart<") && text(tile(3, 1)).includes(">rss<"));
 		check("the plain shell gets no tile", !keys.some((k) => text(k.context).includes(">shell<")));
-		check("focused agent is green", text(tile(3, 0)).includes(COLORS.focused));
-		check("blocked agent is red and says why", text(tile(4, 0)).includes(COLORS.blocked) && text(tile(4, 0)).includes("PERMISSION"));
-		check("unseen finished turn is teal", text(tile(0, 1)).includes(COLORS.unseen) && text(tile(0, 1)).includes("· NEW"));
+		check("focused agent is green", text(tile(0, 1)).includes(COLORS.focused));
+		check("blocked agent is red and says why", text(tile(1, 1)).includes(COLORS.blocked) && text(tile(1, 1)).includes("PERMISSION"));
+		check("unseen finished turn is teal", text(tile(2, 1)).includes(COLORS.unseen) && text(tile(2, 1)).includes("· NEW"));
 		check("summary counts in a ring with a blocked segment", text(tile(1, 0)).includes(">4</text>") && text(tile(1, 0)).includes(COLORS.blocked));
 		check("scope starts at ALL", text(tile(2, 0)).includes(">ALL<"));
 		check("back key drawn", text(tile(0, 0)).includes("BACK"));
-		check("agent keys mark their space's colour under ALL", text(tile(3, 0)).includes("#22a99a") && text(tile(1, 1)).includes("#e3814f"));
+		check("utility row: interrupt and new tab target the focused agent", text(tile(3, 0)).includes(">esc<") && text(tile(4, 0)).includes(">+<") && text(tile(3, 0)).includes("&gt; cms"));
+		check("agents start on the second row", !text(tile(3, 0)).includes(">cms<") && text(tile(0, 1)).includes(">cms<"));
+		check("agent keys mark their space's colour under ALL", text(tile(0, 1)).includes("#22a99a") && text(tile(3, 1)).includes("#e3814f"));
 	});
 
 	if (!LIVE) {
@@ -323,14 +331,14 @@ try {
 		await phase("summary jumps to the blocked agent", async () => {
 			await host.press(tile(1, 0));
 			await host.waitFor(() => windowState.commands.some((c) => c.do === "agent.focus" && c.args.terminal === ios), 3000, "agent.focus ios");
-			await host.waitFor(() => text(tile(4, 0)).includes(COLORS.focused), 4000, "ios turns green");
+			await host.waitFor(() => text(tile(1, 1)).includes(COLORS.focused), 4000, "ios turns green");
 			check("summary press focused the blocked agent", true);
 		});
 
 		await phase("a tile press shows its agent", async () => {
-			await host.press(tile(0, 1));
+			await host.press(tile(2, 1));
 			await host.waitFor(() => windowState.focus.agent === cart, 3000, "focus cart");
-			await host.waitFor(() => text(tile(0, 1)).includes(COLORS.focused), 4000, "cart turns green");
+			await host.waitFor(() => text(tile(2, 1)).includes(COLORS.focused), 4000, "cart turns green");
 			check("tile press focused cart", true);
 		});
 
@@ -346,7 +354,7 @@ try {
 			await host.waitFor(() => text("pin").includes("BLOCKED"), 5000, "BLOCKED");
 			const webScreen = hc("read", "--lines", "20", ios);
 			check("nothing was typed into the blocked agent", !webScreen.includes("got: yes"));
-			await host.waitFor(() => text(tile(0, 1)).includes(COLORS.focused) && text(tile(0, 1)).includes("DONE"), 8000, "cart back to done");
+			await host.waitFor(() => text(tile(2, 1)).includes(COLORS.focused) && text(tile(2, 1)).includes("DONE"), 8000, "cart back to done");
 			board("02-after-send", "sandbox: after sending /hello to cart");
 		});
 
@@ -356,7 +364,7 @@ try {
 			check("Shop scope counts three agents", text(tile(1, 0)).includes(">3</text>"));
 			await host.press(tile(2, 0));
 			await host.waitFor(() => text(tile(2, 0)).includes(">Blog<"), 3000, "scope Blog");
-			check("Blog scope shows only rss", text(tile(3, 0)).includes(">rss<") && !keys.some((k) => text(k.context).includes(">cms<")));
+			check("Blog scope shows only rss", text(tile(0, 1)).includes(">rss<") && !keys.some((k) => text(k.context).includes(">cms<")));
 			check("scope is saved plugin-wide", host.globalSettings?.scope === "blog", JSON.stringify(host.globalSettings));
 			board("03-scope-blog", "sandbox: scope Blog");
 			await host.press(tile(2, 0));
@@ -366,20 +374,20 @@ try {
 		await phase("scope picker", async () => {
 			await host.press(tile(2, 0), 700);
 			await host.waitFor(() => text(tile(2, 0)).includes("TAP FOR ALL"), 3000, "picker open");
-			check("holding Scope lists the spaces on the agent keys", text(tile(3, 0)).includes(">Shop<") && text(tile(4, 0)).includes(">Blog<"));
-			check("each space key carries its colour and agent count", text(tile(3, 0)).includes("#22a99a") && text(tile(3, 0)).includes("3 AGENTS"));
+			check("holding Scope lists the spaces on the agent keys", text(tile(0, 1)).includes(">Shop<") && text(tile(1, 1)).includes(">Blog<"));
+			check("each space key carries its colour and agent count", text(tile(0, 1)).includes("#22a99a") && text(tile(0, 1)).includes("3 AGENTS"));
 			board("06-picker", "sandbox: scope picker");
-			await host.press(tile(4, 0));
+			await host.press(tile(1, 1));
 			await host.waitFor(() => text(tile(2, 0)).includes(">Blog<"), 3000, "scope Blog");
-			check("pressing a space applies it", text(tile(3, 0)).includes(">rss<") && host.globalSettings?.scope === "blog");
+			check("pressing a space applies it", text(tile(0, 1)).includes(">rss<") && host.globalSettings?.scope === "blog");
 			check("the Scope key takes the space's colour", text(tile(2, 0)).includes("#e3814f"));
-			check("one space shown: no colour mark on agent keys", !text(tile(3, 0)).includes("#e3814f"));
+			check("one space shown: no colour mark on agent keys", !text(tile(0, 1)).includes("#e3814f"));
 			await host.press(tile(2, 0), 700);
 			await host.waitFor(() => text(tile(2, 0)).includes("TAP FOR ALL"), 3000, "picker open again");
 			await host.press(tile(2, 0));
 			await host.waitFor(() => text(tile(2, 0)).includes(">ALL<") && !text(tile(2, 0)).includes("TAP FOR ALL"), 3000, "scope ALL");
 			await host.waitFor(() => host.globalSettings?.scope === "", 3000, "scope saved");
-			check("pressing Scope in the picker goes back to all", text(tile(3, 0)).includes(">cms<"));
+			check("pressing Scope in the picker goes back to all", text(tile(0, 1)).includes(">cms<"));
 		});
 
 		await phase("profile navigation", async () => {
@@ -401,14 +409,14 @@ try {
 
 		await phase("live status reaches the keys", async () => {
 			await rpc("terminal.send", { terminal: cms, text: "work please" });
-			await host.waitFor(() => text(tile(3, 0)).includes(COLORS.working), 8000, "cms turns yellow");
+			await host.waitFor(() => text(tile(0, 1)).includes(COLORS.working), 8000, "cms turns yellow");
 			check("a working agent turns yellow", true);
 		});
 
 		await phase("offline", async () => {
 			hc("server", "stop");
 			coreStarted = false;
-			await host.waitFor(() => text(tile(3, 0)).includes("OFFLINE"), 12000, "HERDR OFFLINE");
+			await host.waitFor(() => text(tile(0, 1)).includes("OFFLINE"), 12000, "HERDR OFFLINE");
 			check("losing the core shows HERDR OFFLINE", true);
 			board("04-offline", "sandbox: core stopped");
 		});
