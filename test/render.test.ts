@@ -29,9 +29,9 @@ describe("agentTile", () => {
 		expect(svg(agentTile(rss, "idle", { repo: "rss", branch: "" }))).not.toContain(">rss</text><text x=\"72\" y=\"82\"");
 	});
 
-	test("focus paints white over any state; working shows progress when reported", () => {
+	test("focus paints light grey over any state; working shows progress when reported", () => {
 		const cms = agent(session(), "t1");
-		expect(svg(agentTile(cms, "working", info, { focused: true }))).toContain('<rect width="144" height="144" fill="#ffffff"/>');
+		expect(svg(agentTile(cms, "working", info, { focused: true }))).toContain('<rect width="144" height="144" fill="#d4d6dc"/>');
 		expect(svg(agentTile({ ...cms, progress: 40 }, "working", info))).toContain("WORKING 40%");
 	});
 

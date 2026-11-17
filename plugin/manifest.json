@@ -35,7 +35,7 @@
 			"Name": "Herdr Agent",
 			"UUID": "local.herdrdeck.agent",
 			"Icon": "icons/list-space",
-			"Tooltip": "Live tile for one Herdr agent; press to show it. White shown, red blocked, peach error, yellow working, blue sub-agents busy, teal finished and unseen. Extra agents page via arrow keys.",
+			"Tooltip": "Live tile for one Herdr agent; press to show it. Light grey shown, red blocked, peach error, yellow working, blue sub-agents busy, teal finished and unseen. Extra agents page via arrow keys.",
 			"Controllers": [
 				"Keypad"
 			],

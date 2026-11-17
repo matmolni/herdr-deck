@@ -114,7 +114,7 @@ describe("agent tiles", () => {
 		const d = await deck();
 		const [cms, ios, cart, rss, empty] = grid(d, 5);
 		expect(cms.image).toContain(">cms<");
-		expect(cms.image).toContain('fill="#ffffff"/>'); // focused
+		expect(cms.image).toContain('fill="#d4d6dc"/>'); // focused
 		expect(ios.image).toContain("#f38ba8");
 		expect(ios.image).toContain("PERMISSION");
 		expect(cart.image).toContain("#94e2d5");
@@ -134,7 +134,7 @@ describe("agent tiles", () => {
 		d.state.snapshot = session("t3");
 		await d.controller.refresh();
 		expect(tiles[2].image).not.toContain("FOCUSING…");
-		expect(tiles[2].image).toContain('<rect width="144" height="144" fill="#ffffff"/>');
+		expect(tiles[2].image).toContain('<rect width="144" height="144" fill="#d4d6dc"/>');
 	});
 
 	test("a failed focus flashes FAILED", async () => {

@@ -40,7 +40,7 @@ const UUID = (name) => `${MANIFEST.UUID}.${name}`;
 const LIVE = process.env.E2E_LIVE === "1";
 const HC_BIN = process.env.HC_BIN ?? (existsSync(join(homedir(), ".local/bin/hc")) ? join(homedir(), ".local/bin/hc") : "hc");
 
-const COLORS = { focused: '<rect width="144" height="144" fill="#ffffff"/>', working: "#f9e2af", blocked: "#f38ba8", unseen: "#94e2d5", busy: "#89b4fa" };
+const COLORS = { focused: '<rect width="144" height="144" fill="#d4d6dc"/>', working: "#f9e2af", blocked: "#f38ba8", unseen: "#94e2d5", busy: "#89b4fa" };
 
 const out = resolve(process.env.E2E_OUT ?? join(REPO, LIVE ? "e2e-out-live" : "e2e-out"));
 rmSync(out, { recursive: true, force: true });

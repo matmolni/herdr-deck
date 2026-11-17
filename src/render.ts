@@ -12,6 +12,8 @@ const COL_BG = "#1e1e2e";
 const COL_SURFACE = "#313244";
 const COL_TEXT = "#cdd6f4";
 const COL_WHITE = "#ffffff";
+/** The agent on screen: a light grey, quieter than white next to the state colours. */
+const COL_FOCUS = "#d4d6dc";
 const COL_SUBTEXT = "#a6adc8";
 const COL_RED = "#f38ba8";
 const COL_PEACH = "#fab387";
@@ -179,7 +181,7 @@ function stateWord(agent: Term, state: AgentState): string {
 
 /**
  * One agent, sized for the MK.2's 72-pixel keys. The whole background
- * carries its state: white while the window shows it, red blocked, peach
+ * carries its state: light grey while the window shows it, red blocked, peach
  * error, yellow working, blue when its sub-agents still work, teal for a
  * finished turn nobody has looked at, plain otherwise. Text: the space in
  * the corner, the agent's name as large as it fits, its session title (or
@@ -190,7 +192,7 @@ export function agentTile(agent: Term, state: AgentState, info: GitInfo, opt: Ti
 	let foreground = COL_TEXT;
 	let sub = COL_SUBTEXT;
 	if (!opt.dim) {
-		background = opt.focused ? COL_WHITE : FIELD[state];
+		background = opt.focused ? COL_FOCUS : FIELD[state];
 		if (background !== COL_BG) {
 			[foreground, sub] = [COL_BG, COL_SURFACE];
 		}
