@@ -197,28 +197,13 @@ describe("Agent Summary", () => {
 		expect(summary.image).toContain("ALL CLEAR");
 	});
 
-	test("holding it switches between ring and list, and saves the look", async () => {
+	test("holding it opens the Herdr Deck profile instead", async () => {
 		const d = await deck();
-		const summary = d.place("s", "summary", 0, 0);
-		const hold = () => {
-			const realNow = Date.now;
-			d.controller.keyDown("s");
-			Date.now = () => realNow() + LONG_PRESS_MS + 10;
-			try {
-				d.controller.keyUp("s");
-			} finally {
-				Date.now = realNow;
-			}
-		};
-		hold();
-		expect(summary.saved.at(-1)).toMatchObject({ look: "list" });
-		expect(summary.image).toContain("BLOCKED");
-		hold();
-		expect(summary.saved.at(-1)).toMatchObject({ look: "ring" });
-		expect(summary.image).not.toContain("BLOCKED");
+		d.place("s", "summary", 0, 0);
+		d.hold("s");
 		await settle();
+		expect(d.switches).toEqual([["dev1", DECK_PROFILE]]);
 		expect(d.calls).toEqual([]);
-		expect(d.switches).toEqual([]);
 	});
 });
 

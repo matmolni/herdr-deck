@@ -52,7 +52,7 @@
 			"Name": "Agent Summary",
 			"UUID": "local.herdrdeck.summary",
 			"Icon": "icons/list-summary",
-			"Tooltip": "Counts your agents by state; press to jump to the one that needs you most, blocked first. Hold to switch between ring and list.",
+			"Tooltip": "Counts your agents by state; press to jump to the one that needs you most, blocked first. Hold to open the Herdr Deck profile.",
 			"Controllers": [
 				"Keypad"
 			],

@@ -13,7 +13,8 @@ controls second.
 - **Control keys are opt-in** and configured in the property inspector. A
   control key always shows on its face where a press will go.
 - A key does the same thing on every press. The one exception is the Agent
-  Summary: holding it (≥ 0.5 s) switches it between ring and list.
+  Summary: holding it (≥ 0.5 s) opens the Herdr Deck profile, like Open Herdr
+  Deck, so a Summary on any profile is both a status light and the way in.
 - **Legible on a 72-pixel MK.2 key first.** Text is 16 px and up (most 18 px or more) on the
   144-unit canvas (names up to 34 px); anything that does not earn its space
   (branch, summary footer, status on the Open key) is left off.
@@ -80,7 +81,7 @@ missing counts (`CONNECTING`, `OFFLINE`) show in the centre.
 
 **Press** shows the agent that needs you most: blocked, then error, then unseen,
 each in Herdr's order, skipping the one already shown; `ALL CLEAR` when none.
-**Hold** switches ring ↔ list; the look is saved with the key.
+**Hold** opens the Herdr Deck profile. Ring or list is chosen in the property inspector.
 
 ## Scope
 

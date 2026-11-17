@@ -42,7 +42,7 @@ const FLASH_FAIL_MS = 1500;
 const SENDING_MAX_MS = 75_000;
 const EVENT_DEBOUNCE_MS = 75;
 const EVENT_MIN_GAP_MS = 300;
-/** Holding the summary at least this long switches it between ring and list. */
+/** A hold: the summary opens the Herdr Deck profile, Scope opens its picker. */
 export const LONG_PRESS_MS = 500;
 
 /** The profile bundled with the plugin, as the manifest names it. */
@@ -177,7 +177,7 @@ export class DeckController {
 		switch (inst.kind) {
 			case "summary":
 				if (Date.now() - downAt >= LONG_PRESS_MS) {
-					this.toggleLook(id, inst);
+					this.openDeck(inst);
 				} else {
 					this.pressSummary(id);
 				}
@@ -779,12 +779,5 @@ export class DeckController {
 		} else {
 			void this.pollFocus();
 		}
-	}
-
-	/** Ring to list and back; the look is saved with the key. */
-	private toggleLook(id: string, inst: Instance): void {
-		const look: SummaryLook = inst.settings.look === "list" ? "ring" : "list";
-		this.persist(id, inst, { ...inst.settings, look });
-		this.render();
 	}
 }

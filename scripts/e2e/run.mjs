@@ -401,12 +401,9 @@ try {
 			check("Back asks for the previous profile", switches[0] && switches[0].profile === undefined, JSON.stringify(switches));
 			check("Open asks for the bundled profile", switches[1]?.profile === "profiles/Herdr Deck", JSON.stringify(switches[1]));
 			await host.press(tile(1, 0), 700);
-			await host.waitFor(() => text(tile(1, 0)).includes("BLOCKED"), 3000, "summary list");
-			check("holding the summary switches it to the list", host.settings.get(tile(1, 0))?.look === "list");
-			board("05-summary-list", "sandbox: summary held, list look");
-			await host.press(tile(1, 0), 700);
-			await host.waitFor(() => !text(tile(1, 0)).includes("BLOCKED"), 3000, "summary ring");
-			check("holding it again switches back to the ring", host.settings.get(tile(1, 0))?.look === "ring");
+			await sleep(300);
+			const held = host.messagesFromPlugin("switchToProfile").map((m) => m.msg.payload ?? {});
+			check("holding the summary opens the bundled profile", held[2]?.profile === "profiles/Herdr Deck", JSON.stringify(held[2]));
 		});
 
 		await phase("live status reaches the keys", async () => {
