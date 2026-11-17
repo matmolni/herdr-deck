@@ -7,6 +7,7 @@
  */
 import { execFile } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import net from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -85,12 +86,14 @@ async function openBundle(bundle: string): Promise<void> {
 }
 
 export class HerdrApp {
+	private readonly home: string;
 	private readonly open: (bundle: string) => Promise<void>;
 	private readonly socketPath: string;
 	private readonly timeoutMs: number;
 
 	constructor(opts: HerdrAppOptions = {}) {
-		this.socketPath = join(opts.home ?? appHome(), "herdr-app.sock");
+		this.home = opts.home ?? appHome();
+		this.socketPath = join(this.home, "herdr-app.sock");
 		this.timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 		this.open = opts.open ?? openBundle;
 	}
@@ -135,6 +138,24 @@ export class HerdrApp {
 			}
 		}
 		return this.cli("do", command, JSON.stringify(args));
+	}
+
+	/**
+	 * Space colours as the app keeps them for its mods (`space.colors` in
+	 * shared.json: space id to a colour name or #rrggbb). Not a documented
+	 * interface, so anything unreadable is simply no colours.
+	 */
+	public async spaceColors(): Promise<Record<string, string>> {
+		try {
+			const shared = JSON.parse(await readFile(join(this.home, "shared.json"), "utf8")) as Record<string, unknown>;
+			const colors = shared["space.colors"];
+			if (colors && typeof colors === "object" && !Array.isArray(colors)) {
+				return Object.fromEntries(Object.entries(colors).filter(([, v]) => typeof v === "string")) as Record<string, string>;
+			}
+		} catch {
+			// No file, or not JSON: no colours.
+		}
+		return {};
 	}
 
 	public async status(): Promise<AppStatus> {

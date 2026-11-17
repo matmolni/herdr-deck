@@ -139,6 +139,8 @@ chmodSync(agentScript, 0o755);
 // ---- a stand-in Herdr window ----------------------------------------------
 const appHome = join(root, "a");
 mkdirSync(appHome, { recursive: true });
+// Space colours the way the Herdr app keeps them for its mods.
+writeFileSync(join(appHome, "shared.json"), JSON.stringify({ "space.colors": { shop: "ansi6", blog: "ansi3" } }));
 const windowState = { focus: { space: "shop", tab: "cms", agent: null }, commands: [] };
 let windowServer;
 function startWindow(byAddress) {
@@ -286,8 +288,21 @@ try {
 		await host.waitForQuiet(800, 8000);
 		board("01-placed", LIVE ? "live: your Herdr" : "sandbox: placed");
 		if (LIVE) {
+			await host.press(tile(2, 0), 700);
+			await host.waitFor(() => text(tile(2, 0)).includes("TAP FOR ALL"), 3000, "picker open");
+			await host.waitForQuiet(500, 5000);
+			board("02-picker", "live: scope picker");
+			await host.press(tile(3, 0));
+			await host.waitFor(() => !text(tile(2, 0)).includes("TAP FOR ALL"), 3000, "picker closed");
+			await host.waitForQuiet(500, 5000);
+			board("03-first-space", "live: first space picked");
+			await host.press(tile(2, 0), 700);
+			await host.waitFor(() => text(tile(2, 0)).includes("TAP FOR ALL"), 3000, "picker open again");
+			await host.press(tile(2, 0));
+			await host.waitFor(() => !text(tile(2, 0)).includes("TAP FOR ALL"), 3000, "back to all");
+			await host.waitForQuiet(500, 5000);
 			const tiles = keys.filter((k) => k.kind === "agent").map((k) => text(k.context));
-			const agentTiles = tiles.filter((t) => t.includes('x="8" y="22"'));
+			const agentTiles = tiles.filter((t) => /y="22" fill="[^"]+" font-family="sans-serif" font-size="18"/.test(t));
 			check("live agents render", agentTiles.length > 0, `${agentTiles.length} agent tiles`);
 			return;
 		}
@@ -299,6 +314,7 @@ try {
 		check("summary counts in a ring with a blocked segment", text(tile(1, 0)).includes(">4</text>") && text(tile(1, 0)).includes(COLORS.blocked));
 		check("scope starts at ALL", text(tile(2, 0)).includes(">ALL<"));
 		check("back key drawn", text(tile(0, 0)).includes("BACK"));
+		check("agent keys mark their space's colour under ALL", text(tile(3, 0)).includes("#22a99a") && text(tile(1, 1)).includes("#e3814f"));
 	});
 
 	if (!LIVE) {
@@ -345,6 +361,25 @@ try {
 			board("03-scope-blog", "sandbox: scope Blog");
 			await host.press(tile(2, 0));
 			await host.waitFor(() => text(tile(2, 0)).includes(">ALL<"), 3000, "scope ALL");
+		});
+
+		await phase("scope picker", async () => {
+			await host.press(tile(2, 0), 700);
+			await host.waitFor(() => text(tile(2, 0)).includes("TAP FOR ALL"), 3000, "picker open");
+			check("holding Scope lists the spaces on the agent keys", text(tile(3, 0)).includes(">Shop<") && text(tile(4, 0)).includes(">Blog<"));
+			check("each space key carries its colour and agent count", text(tile(3, 0)).includes("#22a99a") && text(tile(3, 0)).includes("3 AGENTS"));
+			board("06-picker", "sandbox: scope picker");
+			await host.press(tile(4, 0));
+			await host.waitFor(() => text(tile(2, 0)).includes(">Blog<"), 3000, "scope Blog");
+			check("pressing a space applies it", text(tile(3, 0)).includes(">rss<") && host.globalSettings?.scope === "blog");
+			check("the Scope key takes the space's colour", text(tile(2, 0)).includes("#e3814f"));
+			check("one space shown: no colour mark on agent keys", !text(tile(3, 0)).includes("#e3814f"));
+			await host.press(tile(2, 0), 700);
+			await host.waitFor(() => text(tile(2, 0)).includes("TAP FOR ALL"), 3000, "picker open again");
+			await host.press(tile(2, 0));
+			await host.waitFor(() => text(tile(2, 0)).includes(">ALL<") && !text(tile(2, 0)).includes("TAP FOR ALL"), 3000, "scope ALL");
+			await host.waitFor(() => host.globalSettings?.scope === "", 3000, "scope saved");
+			check("pressing Scope in the picker goes back to all", text(tile(3, 0)).includes(">cms<"));
 		});
 
 		await phase("profile navigation", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { buildSnapshot, cleanTitle } from "../src/model";
+import { buildSnapshot, cleanTitle, spaceColor } from "../src/model";
 import { layout, session, terminal, terminals } from "./fixtures";
 
 describe("buildSnapshot", () => {
@@ -8,10 +8,7 @@ describe("buildSnapshot", () => {
 		const snap = session();
 		expect(snap.agents.map((a) => a.address)).toEqual(["t1", "t2", "t3", "t5"]);
 		expect(snap.terms.map((t) => t.address)).toEqual(["t1", "t2", "t3", "t4", "t5"]);
-		expect(snap.spaces).toEqual([
-			{ id: "shop", name: "Shop" },
-			{ id: "blog", name: "Blog" },
-		]);
+		expect(snap.spaces.map((space) => space.name)).toEqual(["Shop", "Blog"]);
 	});
 
 	test("names agents after their tab and keeps space, status and seen turn", () => {
@@ -58,7 +55,7 @@ describe("buildSnapshot", () => {
 		const fresh = terminal("t30", "new", "late", { labels: { "herdr.space": "new", "herdr.tab": "late", where: "Fresh / late" } });
 		const snap = buildSnapshot([fresh], layout(), null);
 		expect(snap.agents[0]).toMatchObject({ spaceName: "Fresh", tabName: "late", spaceId: "new" });
-		expect(snap.spaces.at(-1)).toEqual({ id: "new", name: "Fresh" });
+		expect(snap.spaces.at(-1)).toMatchObject({ id: "new", name: "Fresh" });
 	});
 
 	test("prefers the foreground program's folder", () => {
@@ -71,4 +68,23 @@ test("cleanTitle drops the spinner or glyph agents put in front", () => {
 	expect(cleanTitle("✳ Fix the login bug")).toBe("Fix the login bug");
 	expect(cleanTitle("⠂ BCB-5375 task")).toBe("BCB-5375 task");
 	expect(cleanTitle("plain")).toBe("plain");
+});
+
+describe("space colours", () => {
+	test("resolve Herdr's colour names and picked colours", () => {
+		expect(spaceColor("ansi6")).toBe("#22a99a");
+		expect(spaceColor("#AA5500")).toBe("#aa5500");
+		expect(spaceColor("ansi12")).toBeUndefined();
+		expect(spaceColor(undefined)).toBeUndefined();
+	});
+
+	test("reach spaces and their agents", () => {
+		const snap = session();
+		expect(snap.spaces).toEqual([
+			{ id: "shop", name: "Shop", color: "#22a99a" },
+			{ id: "blog", name: "Blog", color: "#aa5500" },
+		]);
+		expect(snap.agents.find((a) => a.address === "t5")?.spaceColor).toBe("#aa5500");
+		expect(buildSnapshot(terminals(), layout(), null).agents[0].spaceColor).toBeUndefined();
+	});
 });

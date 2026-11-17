@@ -100,12 +100,13 @@ export class Bridge {
 	}
 
 	public async snapshot(): Promise<Snapshot> {
-		const [list, doc, focus] = await Promise.all([
+		const [list, doc, focus, colors] = await Promise.all([
 			this.hc.request<{ terminals: HcTerminal[] }>("terminal.list", {}),
 			this.hc.request<{ value: LayoutDoc | null }>("doc.get", { name: LAYOUT_DOC }).catch(() => ({ value: null })),
 			this.focus(),
+			this.app.spaceColors(),
 		]);
-		return buildSnapshot(list.terminals ?? [], doc.value ?? null, focus);
+		return buildSnapshot(list.terminals ?? [], doc.value ?? null, focus, colors);
 	}
 
 	/**

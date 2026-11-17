@@ -11,6 +11,7 @@ import type { AgentState, Counts } from "./state";
 const COL_BG = "#1e1e2e";
 const COL_SURFACE = "#313244";
 const COL_TEXT = "#cdd6f4";
+const COL_WHITE = "#ffffff";
 const COL_SUBTEXT = "#a6adc8";
 const COL_RED = "#f38ba8";
 const COL_PEACH = "#fab387";
@@ -26,7 +27,75 @@ export type TileOpts = {
 	focused?: boolean;
 	footer?: string;
 	footerRed?: boolean;
+	/** The space's colour, marked on the key while the deck shows every space. */
+	mark?: string;
 };
+
+/** Advance widths of bold sans-serif capitals, in em (Helvetica Bold). */
+const CAPS: Record<string, number> = {
+	I: 0.28,
+	J: 0.56,
+	M: 0.83,
+	W: 0.94,
+	" ": 0.28,
+	E: 0.67,
+	F: 0.61,
+	L: 0.61,
+	T: 0.61,
+	Z: 0.61,
+	G: 0.78,
+	O: 0.78,
+	Q: 0.78,
+	P: 0.67,
+	S: 0.67,
+	V: 0.67,
+	X: 0.67,
+	Y: 0.67,
+};
+
+/** Rough rendered width of a bold label; SVG text cannot be measured here. */
+function labelWidth(label: string, size: number): number {
+	return [...label].reduce((w, c) => w + (CAPS[c] ?? (/[A-Z]/.test(c) ? 0.72 : 0.6)) * size, 0);
+}
+
+const LABEL_SIZE = 18;
+const DOT_GAP = 6;
+const DOT_R = 6;
+
+/**
+ * The space label in the corner, always at the same place; while every space
+ * is shown, a dot in the space's colour follows it (outlined on coloured
+ * keys so it reads on any background). Labels too long for the dot are cut.
+ */
+function spaceLabel(name: string, sub: string, background: string, mark: string | undefined): string {
+	let label = truncate(name, 11);
+	const room = 136 - (mark ? DOT_GAP + DOT_R * 2 : 0);
+	for (let n = [...label].length; n > 3 && labelWidth(label, LABEL_SIZE) > room; n--) {
+		label = truncate(name, n - 1);
+	}
+	let svg = `<text x="8" y="22" fill="${sub}" font-family="sans-serif" font-size="${LABEL_SIZE}" font-weight="700">${esc(label)}</text>`;
+	if (mark) {
+		const cx = round(8 + labelWidth(label, LABEL_SIZE) + DOT_GAP + DOT_R);
+		const outline = background === COL_BG ? "" : ` stroke="${COL_BG}" stroke-width="2"`;
+		svg += `<circle cx="${cx}" cy="16" r="${DOT_R}" fill="${mark}"${outline}/>`;
+	}
+	return svg;
+}
+
+/** Black or white, whichever reads better on the colour (WCAG contrast). */
+export function inkOn(hex: string): string {
+	const lum = (h: string) => {
+		const [r, g, b] = [1, 3, 5].map((i) => {
+			const c = parseInt(h.slice(i, i + 2), 16) / 255;
+			return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+		});
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	};
+	const l = lum(hex);
+	const onBlack = (l + 0.05) / (lum(COL_BG) + 0.05);
+	const onWhite = 1.05 / (l + 0.05);
+	return onBlack >= onWhite ? COL_BG : COL_WHITE;
+}
 
 /**
  * Base64 is the one data-URL form both Elgato's setImage contract and stock
@@ -145,7 +214,7 @@ export function agentTile(agent: Term, state: AgentState, info: GitInfo, opt: Ti
 	if (opt.dim) {
 		svg += `<g opacity="0.45">`;
 	}
-	svg += `<text x="8" y="22" fill="${sub}" font-family="sans-serif" font-size="18" font-weight="700">${esc(truncate(agent.spaceName.toUpperCase(), 11))}</text>`;
+	svg += spaceLabel(agent.spaceName.toUpperCase(), sub, background, opt.dim ? undefined : opt.mark);
 	const name = fitName(agent.name);
 	const two = name.lines.length === 2;
 	name.lines.forEach((line, i) => {
@@ -267,6 +336,10 @@ export type ControlFace = {
 	value: string;
 	footer: string;
 	tone: "blue" | "green" | "mauve";
+	/** Overrides the tone's colour for the value, e.g. white for ALL on the Scope key. */
+	color?: string;
+	/** Fills the key with this colour (a space's own); all text then takes black or white. */
+	fill?: string;
 	dim?: boolean;
 	flash?: { text: string; ok: boolean };
 };
@@ -292,12 +365,17 @@ function valueLines(value: string): string[] {
  * replaces the footer briefly after a press.
  */
 export function controlTile(face: ControlFace): string {
-	const colour = TONE[face.tone];
+	const ink = face.fill ? inkOn(face.fill) : undefined;
+	const colour = ink ?? face.color ?? TONE[face.tone];
+	const quiet = ink ?? COL_SUBTEXT;
 	let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144">`;
+	if (face.fill) {
+		svg += `<rect width="144" height="144" fill="${face.fill}"/>`;
+	}
 	if (face.dim) {
 		svg += `<g opacity="0.45">`;
 	}
-	svg += `<text x="8" y="22" fill="${COL_SUBTEXT}" font-family="sans-serif" font-size="16" font-weight="700">${esc(truncate(face.caption.toUpperCase(), 13))}</text>`;
+	svg += `<text x="8" y="22" fill="${quiet}" font-family="sans-serif" font-size="16" font-weight="700">${esc(truncate(face.caption.toUpperCase(), 13))}</text>`;
 	const lines = valueLines(face.value);
 	if (lines.length === 2) {
 		svg += text(72, 66, lines[0], 24, colour, 700);
@@ -313,7 +391,7 @@ export function controlTile(face: ControlFace): string {
 	if (face.flash) {
 		svg += text(72, 135, truncate(face.flash.text, 14), 17, face.flash.ok ? COL_GREEN : COL_RED, 700);
 	} else if (face.footer) {
-		svg += text(72, 135, truncate(face.footer, 14), 17, COL_SUBTEXT, 700);
+		svg += text(72, 135, truncate(face.footer, 14), 17, quiet, 700);
 	}
 	svg += `</svg>`;
 	return dataUrl(svg);
@@ -353,6 +431,36 @@ export function backTile(): string {
 	let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144">`;
 	svg += `<path d="M86 30L50 64L86 98" fill="none" stroke="${COL_TEXT}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>`;
 	svg += text(72, 134, "BACK", 20, COL_SUBTEXT, 700);
+	svg += `</svg>`;
+	return dataUrl(svg);
+}
+
+/**
+ * One choice while the Scope key's picker is open: the whole key in the
+ * space's colour (dark with white text when it has none), its name in
+ * black or white, its agent count, and how many need you. The scope in
+ * force carries an inset ring in the text colour.
+ */
+export function scopeOptionTile(name: string, color: string | undefined, counts: Counts, current: boolean): string {
+	const ink = color ? inkOn(color) : COL_WHITE;
+	const label = fitName(name);
+	let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144">`;
+	if (color) {
+		svg += `<rect width="144" height="144" fill="${color}"/>`;
+	}
+	if (current) {
+		svg += `<rect x="7" y="7" width="130" height="130" rx="14" fill="none" stroke="${ink}" stroke-width="6"/>`;
+	}
+	const two = label.lines.length === 2;
+	label.lines.forEach((line, i) => {
+		const y = two ? 56 + i * 26 : 70 + label.size / 3;
+		svg += text(72, y, line, label.size, ink, 700);
+	});
+	const urgent = counts.blocked + counts.error;
+	if (urgent) {
+		svg += text(72, 110, `${urgent} NEED${urgent === 1 ? "S" : ""} YOU`, 16, color ? ink : COL_RED, 700);
+	}
+	svg += text(72, 128, `${counts.total} AGENT${counts.total === 1 ? "" : "S"}`, 17, ink, 700);
 	svg += `</svg>`;
 	return dataUrl(svg);
 }

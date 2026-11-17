@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { agentTile, controlTile, fitName, openTile, summaryTile } from "../src/render";
+import { agentTile, controlTile, fitName, inkOn, openTile, scopeOptionTile, summaryTile } from "../src/render";
 import { agentState, countStates } from "../src/state";
 import { agent, session } from "./fixtures";
 
@@ -94,4 +94,37 @@ test("long agent names shrink, then wrap at a dash, before they are cut", () => 
 	expect(fitName("auth-providers")).toEqual({ lines: ["auth-", "providers"], size: 24 });
 	expect(fitName("notification")).toEqual({ lines: ["notification"], size: 21 });
 	expect(fitName("supercalifragilistic")).toEqual({ lines: ["supercalifr…"], size: 21 });
+});
+
+describe("space colours", () => {
+	test("the dot follows the label, which never moves", () => {
+		const rss = agent(session(), "t5");
+		const marked = svg(agentTile(rss, "idle", info, { mark: "#22a99a" }));
+		const plain = svg(agentTile(rss, "idle", info));
+		const labelOf = (image: string) => /<text x="(\d+)" y="22"[^>]*>BLOG</.exec(image)?.[1];
+		expect(labelOf(marked)).toBe("8");
+		expect(labelOf(plain)).toBe("8");
+		const cx = Number(/<circle cx="([\d.]+)" cy="16" r="6" fill="#22a99a"\/>/.exec(marked)?.[1]);
+		expect(cx).toBeGreaterThan(60);
+		expect(cx).toBeLessThan(80);
+	});
+
+	test("on coloured keys the dot is outlined; long labels are cut to leave it room", () => {
+		const ios = { ...agent(session(), "t2"), spaceName: "Extraordinary" };
+		const image = svg(agentTile(ios, "blocked", info, { mark: "#3fae6a" }));
+		expect(image).toMatch(/<circle[^>]*fill="#3fae6a" stroke="#1e1e2e"/);
+		expect(image).toContain("…</text>");
+	});
+
+	test("text on a colour is black or white, whichever reads better", () => {
+		expect(inkOn("#22a99a")).toBe("#1e1e2e");
+		expect(inkOn("#ffffff")).toBe("#1e1e2e");
+		expect(inkOn("#1a237e")).toBe("#ffffff");
+	});
+
+	test("a colourless choice stays dark with white text", () => {
+		const image = svg(scopeOptionTile("Misc", undefined, countStates(session().agents), false));
+		expect(image).not.toContain('<rect width="144"');
+		expect(image).toContain('fill="#ffffff"');
+	});
 });

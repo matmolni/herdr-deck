@@ -57,6 +57,7 @@ export function session(focus: string | null = "t1"): Snapshot {
 		terminals(),
 		layout(),
 		focus === null ? null : { space: "shop", tab: focus === "t5" ? "rss" : "cms", terminal: focus },
+		{ shop: "ansi6", blog: "#AA5500" },
 	);
 }
 

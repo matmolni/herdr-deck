@@ -37,13 +37,36 @@ export type Term = {
 	progress: number | null;
 	turn: number;
 	seen: number;
+	/** The space's colour in Herdr, when known. */
+	spaceColor?: string;
 	/** Live sub-agents (child terminals without a pane of their own) still working. */
 	subagents: number;
 	/** Position in Herdr's own order: spaces, then tabs, then panes. */
 	order: number;
 };
 
-export type Space = { id: string; name: string };
+/** A space and the colour Herdr marks it with (absent when none is known). */
+export type Space = { id: string; name: string; color?: string };
+
+/**
+ * Herdr's space colour names, resolved the way its own space list does
+ * (mods/spaces): a picked colour is stored as #rrggbb, the rest by name.
+ */
+const SPACE_MARKS: Record<string, string> = {
+	ansi1: "#d9649a",
+	ansi2: "#3fae6a",
+	ansi3: "#e3814f",
+	ansi4: "#5b8def",
+	ansi5: "#8b7cf6",
+	ansi6: "#22a99a",
+};
+
+export function spaceColor(value: string | undefined): string | undefined {
+	if (!value) {
+		return undefined;
+	}
+	return /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : SPACE_MARKS[value];
+}
 
 export type Focus = { space: string | null; tab: string | null; terminal: string | null };
 
@@ -114,7 +137,13 @@ function fromWhere(where: string): { spaceName: string; tabName: string } {
 	return cut >= 0 ? { spaceName: where.slice(0, cut), tabName: where.slice(cut + 3) } : { spaceName: where, tabName: where };
 }
 
-export function buildSnapshot(terminals: HcTerminal[], doc: LayoutDoc | null, status: AppStatus | null): Snapshot {
+/** colors: the app's `space.colors` map, space id to colour name or #rrggbb. */
+export function buildSnapshot(
+	terminals: HcTerminal[],
+	doc: LayoutDoc | null,
+	status: AppStatus | null,
+	colors: Record<string, string> = {},
+): Snapshot {
 	const { tabs, spaces } = tabIndex(doc);
 	const live = terminals.filter((term) => term.state === "live");
 
@@ -145,6 +174,7 @@ export function buildSnapshot(terminals: HcTerminal[], doc: LayoutDoc | null, st
 			address: term.address,
 			spaceId: named.spaceId,
 			spaceName: named.spaceName,
+			spaceColor: spaceColor(colors[named.spaceId]),
 			tabId,
 			tabName: named.tabName,
 			name: named.tabName,
@@ -176,6 +206,9 @@ export function buildSnapshot(terminals: HcTerminal[], doc: LayoutDoc | null, st
 		}
 	}
 
+	for (const space of spaces) {
+		space.color = spaceColor(colors[space.id]);
+	}
 	return {
 		agents,
 		terms,

@@ -85,3 +85,18 @@ describe("ensureOpen", () => {
 		await fake!.stop();
 	});
 });
+
+describe("spaceColors", () => {
+	test("reads the app's space.colors from shared.json", async () => {
+		const { app, home } = await windowWith(() => ({}));
+		writeFileSync(join(home, "shared.json"), JSON.stringify({ layout: "x", "space.colors": { sp1: "ansi6", sp2: 7 } }));
+		await expect(app.spaceColors()).resolves.toEqual({ sp1: "ansi6" });
+	});
+
+	test("anything unreadable is no colours", async () => {
+		const { app, home } = await windowWith(() => ({}));
+		await expect(app.spaceColors()).resolves.toEqual({});
+		writeFileSync(join(home, "shared.json"), "{not json");
+		await expect(app.spaceColors()).resolves.toEqual({});
+	});
+});

@@ -16,6 +16,7 @@ import {
 	offlineTile,
 	openTile,
 	pagerTile,
+	scopeOptionTile,
 	type SummaryLook,
 	summaryTile,
 } from "./render";
@@ -76,7 +77,10 @@ export type ControllerOptions = {
 	tick?: boolean;
 };
 
-type Role = "agent" | "inert" | "newSpace" | "pagerLeft" | "pagerRight";
+type Role = "agent" | "inert" | "newSpace" | "pagerLeft" | "pagerRight" | "scopeOption";
+
+/** The scope picker closes by itself after this long without a press. */
+export const PICKER_TIMEOUT_MS = 20_000;
 
 type Instance = {
 	handle: KeyHandle;
@@ -116,6 +120,8 @@ export class DeckController {
 	private page = 0;
 	private pendingFocus = "";
 	private pendingSince = 0;
+	private pickerTimer: NodeJS.Timeout | undefined;
+	private picking = false;
 	private polling = false;
 	private readonly refreshSoon = new Coalescer(EVENT_DEBOUNCE_MS, () => void this.poll(), EVENT_MIN_GAP_MS);
 	private readonly rendered = new Map<string, string>();
@@ -185,7 +191,13 @@ export class DeckController {
 				}
 				return;
 			case "scope":
-				this.cycleScope();
+				if (this.picking) {
+					this.closePicker("");
+				} else if (Date.now() - downAt >= LONG_PRESS_MS) {
+					this.openPicker();
+				} else {
+					this.cycleScope();
+				}
 				return;
 		}
 		if (isControl(inst.kind)) {
@@ -205,6 +217,13 @@ export class DeckController {
 				const address = this.assigned.get(id);
 				if (address) {
 					this.startFocus(address);
+				}
+				break;
+			}
+			case "scopeOption": {
+				const scope = this.assigned.get(id);
+				if (scope !== undefined) {
+					this.closePicker(scope);
 				}
 				break;
 			}
@@ -268,6 +287,18 @@ export class DeckController {
 
 	private agentsInScope(): Term[] {
 		return this.snapshot ? scoped(this.snapshot, this.scope) : [];
+	}
+
+	/** Closes the scope picker; a scope applies it, undefined leaves the filter as it was. */
+	private closePicker(scope: string | undefined): void {
+		this.picking = false;
+		clearTimeout(this.pickerTimer);
+		if (scope !== undefined && scope !== this.scope) {
+			this.setScope(scope);
+			this.saveScope(scope);
+		} else {
+			this.render();
+		}
 	}
 
 	private async createSpace(id: string): Promise<void> {
@@ -366,6 +397,22 @@ export class DeckController {
 			return;
 		}
 		this.switchProfile(inst.handle.deviceId, DECK_PROFILE).catch((err) => this.log.error(`open deck failed: ${err}`));
+	}
+
+	/**
+	 * Holding Scope turns the agent keys into one key per space with agents;
+	 * a press there applies that space, a press on Scope goes back to all.
+	 * Without agent keys to show the choices on, a hold just cycles.
+	 */
+	private openPicker(): void {
+		if (!this.ready() || this.orderedInstances("agent").length === 0) {
+			this.cycleScope();
+			return;
+		}
+		this.picking = true;
+		clearTimeout(this.pickerTimer);
+		this.pickerTimer = setTimeout(() => this.closePicker(undefined), PICKER_TIMEOUT_MS);
+		this.render();
 	}
 
 	private orderedInstances(kind: KeyKind): [string, Instance][] {
@@ -514,6 +561,11 @@ export class DeckController {
 			return;
 		}
 
+		if (this.picking && this.snapshot && !this.offline()) {
+			this.renderPicker(ordered, this.snapshot);
+			return;
+		}
+
 		const offline = this.offline();
 		const agents = this.agentsInScope();
 		if (agents.length === 0 && !offline) {
@@ -553,7 +605,13 @@ export class DeckController {
 				continue;
 			}
 			const agent = byAddress.get(visible[i]) as Term;
-			const opt = { dim: offline, focused: agent.address === focused, footer: undefined as string | undefined, footerRed: false };
+			const opt = {
+				dim: offline,
+				focused: agent.address === focused,
+				footer: undefined as string | undefined,
+				footerRed: false,
+				mark: this.scope ? undefined : agent.spaceColor,
+			};
 			if (!offline) {
 				this.roles.set(id, "agent");
 				this.assigned.set(id, agent.address);
@@ -613,17 +671,37 @@ export class DeckController {
 					this.setImage(
 						id,
 						inst,
-						controlTile({
-							caption: "scope",
-							value: scopeName(this.snapshot, this.scope),
-							footer: live ? `${n} AGENT${n === 1 ? "" : "S"}` : this.offline() ? "OFFLINE" : "",
-							tone: "mauve",
-							dim: !live,
-						}),
+						this.picking
+							? controlTile({ caption: "pick scope", value: "ALL", footer: "TAP FOR ALL", tone: "mauve", color: "#ffffff" })
+							: controlTile({
+								caption: "scope",
+								value: scopeName(this.snapshot, this.scope),
+								// A space fills the key with its colour; ALL and colourless spaces stay dark with white text.
+								fill: live ? this.snapshot?.spaces.find((space) => space.id === this.scope)?.color : undefined,
+								color: "#ffffff",
+								footer: live ? `${n} AGENT${n === 1 ? "" : "S"}` : this.offline() ? "OFFLINE" : "",
+								tone: "mauve",
+								dim: !live,
+							}),
 					);
 					break;
 				}
 			}
+		}
+	}
+
+	private renderPicker(ordered: [string, Instance][], snapshot: Snapshot): void {
+		const choices = snapshot.spaces.filter((space) => snapshot.agents.some((agent) => agent.spaceId === space.id));
+		for (const [i, [id, inst]] of ordered.entries()) {
+			const space = choices[i];
+			if (!space) {
+				this.setImage(id, inst, emptyTile());
+				continue;
+			}
+			this.roles.set(id, "scopeOption");
+			this.assigned.set(id, space.id);
+			const counts = countStates(scoped(snapshot, space.id));
+			this.setImage(id, inst, scopeOptionTile(space.name, space.color, counts, space.id === this.scope));
 		}
 	}
 

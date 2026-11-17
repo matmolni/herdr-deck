@@ -39,7 +39,7 @@ Tiles stay live while the window is closed; only focus is unknown then.
 |---|---|
 | Herdr Agent | One live agent per key, in Herdr's order; press to show it. Extra agents page with ← / → |
 | Agent Summary | Counts agents by state as a ring (or a list); press jumps to the most urgent (blocked, error, unseen); **hold** switches ring ↔ list |
-| Scope | Cycles the deck between all agents and one Herdr space at a time (kept across restarts) |
+| Scope | Press: next space. **Hold**: the agent keys become a picker of spaces in their Herdr colours; press one to filter, press Scope for all (kept across restarts) |
 | Open Herdr Deck | Switches to the bundled Herdr Deck profile (the ram icon) |
 | Back | Returns to whichever profile you opened the deck from |
 | New Herdr Space | Creates a space and shows it |

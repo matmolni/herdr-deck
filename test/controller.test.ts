@@ -1,7 +1,7 @@
 import type { JsonObject } from "@elgato/utils";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
-import { type BridgeLike, DECK_PROFILE, DeckController, type KeyHandle, type KeyKind, LONG_PRESS_MS } from "../src/controller";
+import { type BridgeLike, DECK_PROFILE, DeckController, type KeyHandle, type KeyKind, LONG_PRESS_MS, PICKER_TIMEOUT_MS } from "../src/controller";
 import { HcError } from "../src/hc";
 import { buildSnapshot, type Snapshot } from "../src/model";
 import { layout, session, terminal, terminals } from "./fixtures";
@@ -91,8 +91,18 @@ async function deck(snapshot = session()) {
 		controller.keyDown(id);
 		controller.keyUp(id);
 	};
+	const hold = (id: string) => {
+		const realNow = Date.now;
+		controller.keyDown(id);
+		Date.now = () => realNow() + LONG_PRESS_MS + 10;
+		try {
+			controller.keyUp(id);
+		} finally {
+			Date.now = realNow;
+		}
+	};
 	await controller.refresh();
-	return { ...fake, controller, keys, place, press, switches, scopes };
+	return { ...fake, controller, keys, place, press, hold, switches, scopes };
 }
 
 function grid(d: Awaited<ReturnType<typeof deck>>, count: number) {
@@ -389,5 +399,91 @@ describe("offline", () => {
 		await d.controller.refresh();
 		expect(summary.image).toContain(">4</text>");
 		expect(command.image).toContain("&gt; cms");
+	});
+});
+
+describe("scope colours and picker", () => {
+	test("with every space shown, agent keys mark their space's colour; one space, no mark", async () => {
+		const d = await deck();
+		const [cms] = grid(d, 4);
+		expect(cms.image).toContain('fill="#22a99a"');
+		d.controller.setScope("shop");
+		expect(cms.image).not.toContain("#22a99a");
+	});
+
+	test("the Scope key fills with the chosen space's colour; ALL stays dark with white text", async () => {
+		const d = await deck();
+		const scope = d.place("sc", "scope", 0, 0);
+		expect(scope.image).not.toContain('<rect width="144" height="144"');
+		expect(scope.image).toContain('fill="#ffffff" font-family="sans-serif" font-size="40" font-weight="700" text-anchor="middle">ALL<');
+		d.controller.setScope("blog");
+		expect(scope.image).toContain('<rect width="144" height="144" fill="#aa5500"/>');
+	});
+
+	test("holding Scope turns agent keys into spaces; pressing one applies it", async () => {
+		const d = await deck();
+		const scope = d.place("sc", "scope", 0, 0);
+		const tiles = grid(d, 4);
+		d.hold("sc");
+		expect(scope.image).toContain("TAP FOR ALL");
+		expect(tiles[0].image).toContain(">Shop<");
+		expect(tiles[0].image).toContain("3 AGENTS");
+		expect(tiles[0].image).toContain("1 NEEDS YOU");
+		expect(tiles[1].image).toContain(">Blog<");
+		expect(tiles[2].image).toContain("<circle");
+		d.press("a1");
+		expect(d.scopes).toEqual(["blog"]);
+		expect(tiles[0].image).toContain(">rss<");
+		expect(scope.image).toContain(">Blog<");
+		await settle();
+		expect(d.calls).toEqual([]);
+	});
+
+	test("every choice fills with its colour; the scope in force gets an inset ring", async () => {
+		const d = await deck();
+		d.controller.setScope("shop");
+		d.place("sc", "scope", 0, 0);
+		const [shop, blog] = grid(d, 2);
+		d.hold("sc");
+		expect(shop.image).toContain('<rect width="144" height="144" fill="#22a99a"/>');
+		expect(blog.image).toContain('<rect width="144" height="144" fill="#aa5500"/>');
+		expect(shop.image).toContain('stroke-width="6"');
+		expect(blog.image).not.toContain('stroke-width="6"');
+	});
+
+	test("pressing Scope while picking goes back to all", async () => {
+		const d = await deck();
+		d.controller.setScope("blog");
+		const scope = d.place("sc", "scope", 0, 0);
+		const tiles = grid(d, 4);
+		d.hold("sc");
+		d.press("sc");
+		expect(d.scopes).toEqual([""]);
+		expect(scope.image).toContain(">ALL<");
+		expect(tiles[0].image).toContain(">cms<");
+	});
+
+	test("the picker closes by itself, leaving the filter alone", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		try {
+			const d = await deck();
+			d.place("sc", "scope", 0, 0);
+			const tiles = grid(d, 4);
+			d.hold("sc");
+			expect(tiles[0].image).toContain(">Shop<");
+			vi.advanceTimersByTime(PICKER_TIMEOUT_MS + 10);
+			expect(tiles[0].image).toContain(">cms<");
+			expect(d.scopes).toEqual([]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	test("without agent keys, holding Scope just cycles", async () => {
+		const d = await deck();
+		const scope = d.place("sc", "scope", 0, 0);
+		d.hold("sc");
+		expect(scope.image).toContain(">Shop<");
+		expect(d.scopes).toEqual(["shop"]);
 	});
 });

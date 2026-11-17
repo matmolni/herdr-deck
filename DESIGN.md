@@ -80,8 +80,25 @@ each in Herdr's order, skipping the one already shown; `ALL CLEAR` when none.
 ## Scope
 
 One plugin-wide filter, saved in global settings: all agents, or one space's.
-The Scope key cycles all → each space that has agents → all. Agent tiles and
-summaries follow it; control key targets do not.
+Agent tiles and summaries follow it; control key targets do not.
+
+- **Press** Scope: the next space that has agents, then all again.
+- **Hold** Scope: the agent keys become the picker, one key per space with
+  agents, each filled with the space's colour (black or white text, whichever
+  contrasts more; dark with white text for a space without a colour), its agent
+  count and how many need you. The scope in force has an inset ring. Pressing a
+  space applies it; pressing Scope goes back to all. It closes by itself after
+  20 s without a press. Without agent keys, a hold just cycles.
+- The Scope key is filled with the chosen space's colour; ALL is dark with white text.
+
+### Space colours
+
+Herdr keeps each space's colour in the app's `shared.json` (`space.colors`:
+space id → `ansi1`…`ansi6` or a picked `#rrggbb`), resolved with the same table
+its space list uses. It is not a documented interface, so anything unreadable
+just means no colours. While every space is shown, each agent key puts a small
+dot in its space's colour right after the space label (outlined on coloured
+keys); the label itself never moves.
 
 ## Profiles and navigation
 
