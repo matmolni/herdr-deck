@@ -12,9 +12,12 @@ controls second.
   information that matters (which agent needs you).
 - **Control keys are opt-in** and configured in the property inspector. A
   control key always shows on its face where a press will go.
-- A key does the same thing on every press. The one exception is the Agent
-  Summary: holding it (≥ 0.5 s) opens the Herdr Deck profile, like Open Herdr
-  Deck, so a Summary on any profile is both a status light and the way in.
+- **Keys act on key-down**, like Stream Deck's own actions. Only Summary and
+  Scope have a second gesture, a hold (0.5 s): Summary opens the Herdr Deck
+  profile, so a Summary on any profile is both a status light and the way in;
+  Scope opens its picker. Those two act as a tap on a key-up before 0.5 s, and
+  the hold fires the moment 0.5 s passes while still held, without waiting
+  for release (the release is then ignored). No animation while holding.
 - **Legible on a 72-pixel MK.2 key first.** Text is 16 px and up (most 18 px or more) on the
   144-unit canvas (names up to 34 px); anything that does not earn its space
   (branch, summary footer, status on the Open key) is left off.

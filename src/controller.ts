@@ -1,7 +1,7 @@
 import type { JsonObject } from "@elgato/utils";
 
 import { type Bridge, gitInfoFor } from "./bridge";
-import { type ControlKind, controlFace, type ControlSettings, type Flash, failure, pressControl } from "./controls";
+import { controlFace, type ControlKind, type ControlSettings, failure, type Flash, pressControl } from "./controls";
 import { cycleValues } from "./keys";
 import { Assignment, clamp, pageCount, pageOf, pagerActive, pageSize, visibleRange } from "./layout";
 import type { Snapshot, Term } from "./model";
@@ -28,8 +28,8 @@ import {
 	focusedAddress,
 	nextScope,
 	resolveTarget,
-	scopeName,
 	scoped,
+	scopeName,
 	type Target,
 } from "./state";
 
@@ -42,7 +42,7 @@ const FLASH_FAIL_MS = 1500;
 const SENDING_MAX_MS = 75_000;
 const EVENT_DEBOUNCE_MS = 75;
 const EVENT_MIN_GAP_MS = 300;
-/** A hold: the summary opens the Herdr Deck profile, Scope opens its picker. */
+/** How long a key with a hold action must stay down: Summary opens the deck, Scope its picker. */
 export const LONG_PRESS_MS = 500;
 
 /** The profile bundled with the plugin, as the manifest names it. */
@@ -107,8 +107,8 @@ export class DeckController {
 	private assignment = new Assignment();
 	private readonly bridge: BridgeLike;
 	private readonly cycleIndex = new Map<string, number>();
-	/** Key-down times, so a key-up knows how long the key was held. */
-	private readonly downs = new Map<string, number>();
+	/** Pending hold timers of keys that are down and have a hold action. */
+	private readonly downs = new Map<string, NodeJS.Timeout>();
 	private everConnected = false;
 	private failedAddress = "";
 	private failedUntil = 0;
@@ -159,79 +159,47 @@ export class DeckController {
 		this.render();
 	}
 
+	/**
+	 * Keys act on key-down, like Stream Deck's own actions. A key with a hold
+	 * action (Summary, Scope) cannot know yet which one is meant: it waits,
+	 * acting as a tap on a key-up before LONG_PRESS_MS, or performing the
+	 * hold the moment LONG_PRESS_MS passes while still held (the key-up that
+	 * follows is then ignored).
+	 */
 	public keyDown(id: string): void {
-		this.downs.set(id, Date.now());
-	}
-
-	/** Acts once per press, on key-up; a key-up without its key-down is ignored. */
-	public keyUp(id: string): void {
-		const downAt = this.downs.get(id);
-		if (downAt === undefined) {
-			return;
-		}
-		this.downs.delete(id);
 		const inst = this.instances.get(id);
 		if (!inst) {
 			return;
 		}
-		switch (inst.kind) {
-			case "summary":
-				if (Date.now() - downAt >= LONG_PRESS_MS) {
-					this.openDeck(inst);
-				} else {
-					this.pressSummary(id);
-				}
-				return;
-			case "open":
-				this.openDeck(inst);
-				return;
-			case "back":
-				if (inst.handle.deviceId) {
-					this.switchProfile(inst.handle.deviceId).catch((err) => this.log.error(`back failed: ${err}`));
-				}
-				return;
-			case "scope":
-				if (this.picking) {
-					this.closePicker("");
-				} else if (Date.now() - downAt >= LONG_PRESS_MS) {
-					this.openPicker();
-				} else {
-					this.cycleScope();
-				}
-				return;
-		}
-		if (isControl(inst.kind)) {
-			this.pressControl(id, inst, inst.kind);
+		if (!this.hasHold(inst)) {
+			this.downs.delete(id);
+			this.tap(id, inst);
 			return;
 		}
-		switch (this.roles.get(id)) {
-			case "pagerLeft":
-				this.page--;
-				this.render();
-				break;
-			case "pagerRight":
-				this.page++;
-				this.render();
-				break;
-			case "agent": {
-				const address = this.assigned.get(id);
-				if (address) {
-					this.startFocus(address);
+		clearTimeout(this.downs.get(id));
+		this.downs.set(
+			id,
+			setTimeout(() => {
+				this.downs.delete(id);
+				const held = this.instances.get(id);
+				if (held) {
+					this.hold(held);
 				}
-				break;
-			}
-			case "scopeOption": {
-				const scope = this.assigned.get(id);
-				if (scope !== undefined) {
-					this.closePicker(scope);
-				}
-				break;
-			}
-			case "newSpace":
-				void this.createSpace(id);
-				break;
-			default:
-				break;
+			}, LONG_PRESS_MS),
+		);
+	}
+
+	/** Completes a tap on a key that also has a hold; any other key-up does nothing. */
+	public keyUp(id: string): void {
+		const timer = this.downs.get(id);
+		if (timer === undefined) {
+			return;
+		}
+		clearTimeout(timer);
+		this.downs.delete(id);
+		const inst = this.instances.get(id);
+		if (inst) {
+			this.tap(id, inst);
 		}
 	}
 
@@ -245,6 +213,7 @@ export class DeckController {
 		this.rendered.delete(id);
 		this.roles.delete(id);
 		this.assigned.delete(id);
+		clearTimeout(this.downs.get(id));
 		this.downs.delete(id);
 		this.flashes.delete(id);
 		this.summaryTargets.delete(id);
@@ -386,6 +355,19 @@ export class DeckController {
 			return { footer: "FOCUSING…" };
 		}
 		return {};
+	}
+
+	/** Keys whose hold does something else; Scope does not while its picker is open. */
+	private hasHold(inst: Instance): boolean {
+		return inst.kind === "summary" || (inst.kind === "scope" && !this.picking);
+	}
+
+	private hold(inst: Instance): void {
+		if (inst.kind === "summary") {
+			this.openDeck(inst);
+		} else if (inst.kind === "scope") {
+			this.openPicker();
+		}
 	}
 
 	private offline(): boolean {
@@ -629,7 +611,11 @@ export class DeckController {
 				this.roles.set(leftId, "pagerLeft");
 				this.roles.set(rightId, "pagerRight");
 			}
-			this.setImage(leftId, left, pagerTile(true, this.page + 1, count, focusedPage >= 0 && focusedPage < this.page, offline));
+			this.setImage(
+				leftId,
+				left,
+				pagerTile(true, this.page + 1, count, focusedPage >= 0 && focusedPage < this.page, offline),
+			);
 			this.setImage(rightId, right, pagerTile(false, this.page + 1, count, focusedPage > this.page, offline));
 		}
 		if (offline) {
@@ -673,7 +659,13 @@ export class DeckController {
 						id,
 						inst,
 						this.picking
-							? controlTile({ caption: "pick scope", value: "ALL", footer: "TAP FOR ALL", tone: "mauve", color: "#ffffff" })
+							? controlTile({
+								caption: "pick scope",
+								value: "ALL",
+								footer: "TAP FOR ALL",
+								tone: "mauve",
+								color: "#ffffff",
+							})
 							: controlTile({
 								caption: "scope",
 								value: scopeName(this.snapshot, this.scope),
@@ -722,7 +714,11 @@ export class DeckController {
 			} else {
 				const flash = this.activeFlash(id);
 				const target = this.summaryTargets.get(id);
-				const feedback = flash ? { footer: flash.text, footerRed: !flash.ok } : target ? this.focusFeedback(target) : {};
+				const feedback = flash
+					? { footer: flash.text, footerRed: !flash.ok }
+					: target
+						? this.focusFeedback(target)
+						: {};
 				image = summaryTile(countStates(this.agentsInScope()), look, feedback);
 			}
 			this.setImage(id, inst, image);
@@ -751,6 +747,63 @@ export class DeckController {
 		this.pendingSince = Date.now();
 		this.render();
 		void this.focus(address);
+	}
+
+	/** What a press does (a tap, for keys that also have a hold). */
+	private tap(id: string, inst: Instance): void {
+		switch (inst.kind) {
+			case "summary":
+				this.pressSummary(id);
+				return;
+			case "open":
+				this.openDeck(inst);
+				return;
+			case "back":
+				if (inst.handle.deviceId) {
+					this.switchProfile(inst.handle.deviceId).catch((err) => this.log.error(`back failed: ${err}`));
+				}
+				return;
+			case "scope":
+				if (this.picking) {
+					this.closePicker("");
+				} else {
+					this.cycleScope();
+				}
+				return;
+		}
+		if (isControl(inst.kind)) {
+			this.pressControl(id, inst, inst.kind);
+			return;
+		}
+		switch (this.roles.get(id)) {
+			case "pagerLeft":
+				this.page--;
+				this.render();
+				break;
+			case "pagerRight":
+				this.page++;
+				this.render();
+				break;
+			case "agent": {
+				const address = this.assigned.get(id);
+				if (address) {
+					this.startFocus(address);
+				}
+				break;
+			}
+			case "scopeOption": {
+				const scope = this.assigned.get(id);
+				if (scope !== undefined) {
+					this.closePicker(scope);
+				}
+				break;
+			}
+			case "newSpace":
+				void this.createSpace(id);
+				break;
+			default:
+				break;
+		}
 	}
 
 	/**

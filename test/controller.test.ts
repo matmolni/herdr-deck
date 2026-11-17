@@ -91,14 +91,20 @@ async function deck(snapshot = session()) {
 		controller.keyDown(id);
 		controller.keyUp(id);
 	};
+	/** Holds the key past LONG_PRESS_MS, then lets go. */
 	const hold = (id: string) => {
-		const realNow = Date.now;
-		controller.keyDown(id);
-		Date.now = () => realNow() + LONG_PRESS_MS + 10;
+		const fake = vi.isFakeTimers();
+		if (!fake) {
+			vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		}
 		try {
+			controller.keyDown(id);
+			vi.advanceTimersByTime(LONG_PRESS_MS + 10);
 			controller.keyUp(id);
 		} finally {
-			Date.now = realNow;
+			if (!fake) {
+				vi.useRealTimers();
+			}
 		}
 	};
 	await controller.refresh();
@@ -484,5 +490,71 @@ describe("selection and the app in front", () => {
 		await d.controller.refresh();
 		expect(cms.image).not.toContain("#d4d6dc");
 		expect(cms.image).toContain('fill="#f9e2af"/>');
+	});
+});
+
+describe("press timing", () => {
+	test("keys without a hold act on key-down, before the key is let go", async () => {
+		const d = await deck();
+		grid(d, 4);
+		d.place("b", "back", 0, 1);
+		d.controller.keyDown("a2");
+		d.controller.keyDown("b");
+		await settle();
+		expect(d.calls).toEqual([["focusAgent", "t3"]]);
+		expect(d.switches).toEqual([["dev1", undefined]]);
+		d.controller.keyUp("a2");
+		d.controller.keyUp("b");
+		await settle();
+		expect(d.calls).toHaveLength(1);
+		expect(d.switches).toHaveLength(1);
+	});
+
+	test("a hold fires while the key is still down; letting go afterwards does nothing more", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		try {
+			const d = await deck();
+			d.place("s", "summary", 0, 0);
+			d.controller.keyDown("s");
+			vi.advanceTimersByTime(LONG_PRESS_MS - 50);
+			expect(d.switches).toEqual([]);
+			vi.advanceTimersByTime(60);
+			expect(d.switches).toEqual([["dev1", DECK_PROFILE]]);
+			d.controller.keyUp("s");
+			expect(d.calls).toEqual([]);
+			expect(d.switches).toHaveLength(1);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	test("letting go before the hold time is a tap", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		try {
+			const d = await deck();
+			const scope = d.place("sc", "scope", 0, 0);
+			d.controller.keyDown("sc");
+			vi.advanceTimersByTime(LONG_PRESS_MS - 100);
+			d.controller.keyUp("sc");
+			expect(scope.image).toContain(">Shop<");
+			vi.advanceTimersByTime(1000);
+			expect(scope.image).not.toContain("TAP FOR ALL");
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	test("a key removed mid-hold never fires", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		try {
+			const d = await deck();
+			d.place("s", "summary", 0, 0);
+			d.controller.keyDown("s");
+			d.controller.remove("s");
+			vi.advanceTimersByTime(LONG_PRESS_MS + 10);
+			expect(d.switches).toEqual([]);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

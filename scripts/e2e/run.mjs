@@ -400,10 +400,13 @@ try {
 			const switches = host.messagesFromPlugin("switchToProfile").map((m) => m.msg.payload ?? {});
 			check("Back asks for the previous profile", switches[0] && switches[0].profile === undefined, JSON.stringify(switches));
 			check("Open asks for the bundled profile", switches[1]?.profile === "profiles/Herdr Deck", JSON.stringify(switches[1]));
-			await host.press(tile(1, 0), 700);
+			// Hold well past the threshold: the switch must arrive while the key is still down.
+			await host.press(tile(1, 0), 1500);
 			await sleep(300);
-			const held = host.messagesFromPlugin("switchToProfile").map((m) => m.msg.payload ?? {});
-			check("holding the summary opens the bundled profile", held[2]?.profile === "profiles/Herdr Deck", JSON.stringify(held[2]));
+			const held = host.messagesFromPlugin("switchToProfile");
+			check("holding the summary opens the bundled profile", held[2]?.msg.payload?.profile === "profiles/Herdr Deck", JSON.stringify(held[2]?.msg.payload));
+			const released = host.log.filter((e) => e.dir === "out" && e.msg.event === "keyUp" && e.msg.context === tile(1, 0)).at(-1);
+			check("the hold fires before the key is let go", held[2] && released && held[2].t < released.t, `switch at ${held[2]?.t} ms, key-up at ${released?.t} ms`);
 		});
 
 		await phase("live status reaches the keys", async () => {
