@@ -52,7 +52,7 @@ Each agent is in exactly one state, first match wins:
 | unseen | `turn > herdr.seen` | teal `#94E2D5` | `DONE · NEW` |
 | idle | anything else | plain `#1E1E2E` | the status word |
 
-The agent the window shows is painted green `#A6E3A1` over its state; the
+The agent the window shows is painted white `#FFFFFF` over its state; the
 footer still names the state.
 
 ## Tile anatomy
@@ -153,7 +153,7 @@ shown agent is accented, and a focus change reveals its page.
 
 - **Starting:** the first tile shows `HERDR · CONNECTING`.
 - **No agents in scope:** `NO AGENTS · IN <SCOPE>`.
-- **Window closed:** tiles stay live; nothing is green; focused-agent control
+- **Window closed:** tiles stay live; nothing is white; focused-agent control
   keys show `HERDR CLOSED`. Pressing a tile opens the window, then shows the agent.
 - **Core unreachable for three refreshes:** tiles dim, the first shows
   `HERDR OFFLINE`, presses do nothing, the summary shows no stale counts.
