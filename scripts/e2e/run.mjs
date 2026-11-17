@@ -190,6 +190,8 @@ const pluginEnv = {
 	TMPDIR: process.env.TMPDIR ?? "/tmp",
 	PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
 	HERDR_DECK_NO_RAISE: "1",
+	// The sandbox's stand-in window is not a real app that can be in front.
+	...(LIVE ? {} : { HERDR_DECK_NO_FRONT: "1" }),
 	...(LIVE ? {} : { HC_SESSION: SESSION, XDG_STATE_HOME: coreEnv.XDG_STATE_HOME, HERDR_APP_HOME: appHome }),
 };
 

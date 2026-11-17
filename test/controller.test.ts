@@ -487,3 +487,17 @@ describe("scope colours and picker", () => {
 		expect(d.scopes).toEqual(["shop"]);
 	});
 });
+
+describe("selection and the app in front", () => {
+	test("the selected agent is highlighted only while Herdr is in front", async () => {
+		const d = await deck();
+		const [cms] = grid(d, 1);
+		expect(cms.image).toContain('fill="#d4d6dc"/>');
+		const away = session();
+		away.focus = { ...away.focus!, front: false };
+		d.state.snapshot = away;
+		await d.controller.refresh();
+		expect(cms.image).not.toContain("#d4d6dc");
+		expect(cms.image).toContain('fill="#f9e2af"/>');
+	});
+});

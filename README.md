@@ -46,9 +46,10 @@ Tiles stay live while the window is closed; only focus is unknown then.
 | Slash Command, Send Text, Send Keys, Cycle | Send to the focused agent or a pinned one |
 | New Tab | Opens a tab in the target agent's space and folder (or one you choose) |
 
-Colours: light grey shown in the window, red blocked, peach error, yellow working,
-blue idle but sub-agents still working, teal finished and not yet seen, plain
-idle. The footer always names the state in words.
+Colours: red blocked, peach error, yellow working, blue idle but sub-agents
+still working, teal finished and not yet seen, plain idle. The footer always
+names the state in words. The agent Herdr shows turns light grey with its
+state colour as a bar behind that word, but only while Herdr is the app in front.
 
 ## The bundled profile and the Back key
 

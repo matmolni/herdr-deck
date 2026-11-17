@@ -181,9 +181,10 @@ function stateWord(agent: Term, state: AgentState): string {
 
 /**
  * One agent, sized for the MK.2's 72-pixel keys. The whole background
- * carries its state: light grey while the window shows it, red blocked, peach
- * error, yellow working, blue when its sub-agents still work, teal for a
- * finished turn nobody has looked at, plain otherwise. Text: the space in
+ * carries its state: red blocked, peach error, yellow working, blue when its
+ * sub-agents still work, teal for a finished turn nobody has looked at, plain
+ * otherwise. The agent Herdr shows (while Herdr is in front) turns light
+ * grey instead, with its status colour as a bar behind the bottom word. Text: the space in
  * the corner, the agent's name as large as it fits, its session title (or
  * repository), and a footer naming the state.
  */
@@ -207,7 +208,10 @@ export function agentTile(agent: Term, state: AgentState, info: GitInfo, opt: Ti
 			footer = stateWord(agent, state);
 		}
 	}
-	const footerColor = opt.footerRed ? (background === COL_RED ? COL_BG : COL_RED) : sub;
+	// The selected agent keeps its status on a full-width bar along the bottom.
+	const bar = opt.focused && !opt.dim ? (opt.footerRed ? COL_BG : FIELD[state]) : undefined;
+	const barInk = bar === COL_BG ? COL_TEXT : COL_BG;
+	const footerColor = opt.footerRed ? (background === COL_RED ? COL_BG : COL_RED) : bar ? barInk : sub;
 
 	let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144">`;
 	if (background !== COL_BG) {
@@ -229,8 +233,11 @@ export function agentTile(agent: Term, state: AgentState, info: GitInfo, opt: Ti
 	if (opt.dim) {
 		svg += `</g>`;
 	}
+	if (bar) {
+		svg += `<rect x="0" y="116" width="144" height="28" fill="${bar}"/>`;
+	}
 	if (items.length) {
-		svg += footerRow(items, 130, COL_BG);
+		svg += footerRow(items, 130, bar ? barInk : COL_BG);
 	} else if (footer) {
 		svg += `<text x="72" y="138" fill="${footerColor}" font-family="sans-serif" font-size="19" font-weight="700" text-anchor="middle">${esc(truncate(footer, 12))}</text>`;
 	}

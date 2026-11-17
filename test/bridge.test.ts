@@ -15,7 +15,7 @@ afterEach(async () => {
 	}
 });
 
-async function setup(opts: { window?: boolean } = {}) {
+async function setup(opts: { window?: boolean; front?: boolean | null } = {}) {
 	const coreSock = tempSocket("hc.sock");
 	const core = await new FakeCore(coreSock.path, (rpc) => {
 		switch (rpc.method) {
@@ -38,6 +38,7 @@ async function setup(opts: { window?: boolean } = {}) {
 	const bridge = new Bridge({
 		hc,
 		app: new HerdrApp({ home: dirname(appSock.path), timeoutMs: 300, open: async (b) => void opened.push(b) }),
+		inFront: async () => (opts.front === undefined ? true : opts.front),
 	});
 	cleanups.push(coreSock.cleanup, appSock.cleanup, () => core.stop(), () => window?.stop(), () => hc.close());
 	return { bridge, core, window, opened };
@@ -48,7 +49,7 @@ describe("snapshot", () => {
 		const { bridge, core } = await setup();
 		const snap = await bridge.snapshot();
 		expect(snap.agents.map((a) => a.name)).toEqual(["cms", "ios", "cart", "rss"]);
-		expect(snap.focus).toEqual({ space: "shop", tab: "cms", terminal: "t1" });
+		expect(snap.focus).toEqual({ space: "shop", tab: "cms", terminal: "t1", front: true });
 		expect(core.calls.find((c) => c.method === "doc.get")?.params).toEqual({ name: "herdr-app" });
 	});
 
@@ -102,5 +103,12 @@ describe("subscribeChanges", () => {
 		core.notify("event", { type: "doc", data: { name: "herdr-app" } });
 		await new Promise((resolve) => setTimeout(resolve, 40));
 		expect(changes).toBe(3);
+	});
+});
+
+describe("focus", () => {
+	test("says whether Herdr is in front, and assumes it is when that cannot be told", async () => {
+		expect((await (await setup({ front: false })).bridge.focus())?.front).toBe(false);
+		expect((await (await setup({ front: null })).bridge.focus())?.front).toBe(true);
 	});
 });

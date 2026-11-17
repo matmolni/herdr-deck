@@ -52,8 +52,12 @@ Each agent is in exactly one state, first match wins:
 | unseen | `turn > herdr.seen` | teal `#94E2D5` | `DONE · NEW` |
 | idle | anything else | plain `#1E1E2E` | the status word |
 
-The agent the window shows is painted light grey `#D4D6DC` over its state; the
-footer still names the state.
+The agent the window shows turns light grey `#D4D6DC`, and its state moves to
+a full-width bar behind the footer word in the state's colour (dark with light
+text when idle), so a selected agent that blocks or finishes still says so.
+This only applies while Herdr is the app in front (`lsappinfo`, once a second
+with the focus check, about 10 ms); in any other app every key shows just its
+state. When that cannot be told, Herdr counts as in front.
 
 ## Tile anatomy
 

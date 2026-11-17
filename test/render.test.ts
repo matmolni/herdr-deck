@@ -128,3 +128,25 @@ describe("space colours", () => {
 		expect(image).toContain('fill="#ffffff"');
 	});
 });
+
+describe("the selected agent", () => {
+	test("turns light grey and keeps its status colour as a bar behind the bottom word", () => {
+		const ios = agent(session(), "t2");
+		const image = svg(agentTile(ios, "blocked", info, { focused: true }));
+		expect(image).toContain('<rect width="144" height="144" fill="#d4d6dc"/>');
+		expect(image).toContain('<rect x="0" y="116" width="144" height="28" fill="#f38ba8"/>');
+		expect(image).toMatch(/fill="#1e1e2e"[^>]*>PERMISSION</);
+	});
+
+	test("an idle one gets a dark bar with light text", () => {
+		const rss = agent(session(), "t5");
+		const image = svg(agentTile(rss, "idle", info, { focused: true }));
+		expect(image).toContain('<rect x="0" y="116" width="144" height="28" fill="#1e1e2e"/>');
+		expect(image).toMatch(/fill="#cdd6f4"[^>]*>IDLE</);
+	});
+
+	test("keys that are not selected have no bar", () => {
+		const ios = agent(session(), "t2");
+		expect(svg(agentTile(ios, "blocked", info))).not.toContain('y="116"');
+	});
+});

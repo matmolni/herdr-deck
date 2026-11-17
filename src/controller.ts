@@ -607,7 +607,8 @@ export class DeckController {
 			const agent = byAddress.get(visible[i]) as Term;
 			const opt = {
 				dim: offline,
-				focused: agent.address === focused,
+				// The selection only shows while Herdr is the app in front.
+				focused: agent.address === focused && this.snapshot.focus?.front !== false,
 				footer: undefined as string | undefined,
 				footerRed: false,
 				mark: this.scope ? undefined : agent.spaceColor,

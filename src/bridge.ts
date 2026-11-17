@@ -8,6 +8,7 @@ import { basename as pathBasename } from "node:path";
 import { promisify } from "node:util";
 
 import { AppOffline, HerdrApp } from "./app";
+import { herdrInFront } from "./front";
 import { HcClient, type HcEvent, type HcTerminal } from "./hc";
 import { buildSnapshot, type Focus, type LayoutDoc, type Snapshot } from "./model";
 
@@ -41,18 +42,22 @@ const RELEVANT = new Set([
 export type BridgeOptions = {
 	hc?: HcClient;
 	app?: HerdrApp;
+	/** Whether Herdr is the app in front; null when it cannot tell. */
+	inFront?: () => Promise<boolean | null>;
 	log?: (message: string) => void;
 };
 
 export class Bridge {
 	private readonly app: HerdrApp;
 	private readonly hc: HcClient;
+	private readonly inFront: () => Promise<boolean | null>;
 	private readonly log: (message: string) => void;
 	private wasOpen: boolean | undefined;
 
 	constructor(opts: BridgeOptions = {}) {
 		this.hc = opts.hc ?? new HcClient();
 		this.app = opts.app ?? new HerdrApp();
+		this.inFront = opts.inFront ?? herdrInFront;
 		this.log = opts.log ?? (() => {});
 	}
 
@@ -68,12 +73,12 @@ export class Bridge {
 		await this.app.raise();
 	}
 
-	/** Just the window's focus: cheap enough to ask every second. */
+	/** The window's focus, and whether Herdr is in front (cheap enough to ask every second). */
 	public async focus(): Promise<Focus | null> {
 		try {
-			const status = await this.app.status();
+			const [status, front] = await Promise.all([this.app.status(), this.inFront()]);
 			this.noteWindow(true);
-			return status;
+			return { ...status, front: front ?? true };
 		} catch (err) {
 			if (err instanceof AppOffline) {
 				this.noteWindow(false);

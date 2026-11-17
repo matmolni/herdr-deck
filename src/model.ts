@@ -68,7 +68,8 @@ export function spaceColor(value: string | undefined): string | undefined {
 	return /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : SPACE_MARKS[value];
 }
 
-export type Focus = { space: string | null; tab: string | null; terminal: string | null };
+/** What the window shows, and whether Herdr is the app in front (true when unknown). */
+export type Focus = { space: string | null; tab: string | null; terminal: string | null; front: boolean };
 
 export type Snapshot = {
 	/** Terminals that report an agent status, in Herdr's order. */
@@ -141,7 +142,7 @@ function fromWhere(where: string): { spaceName: string; tabName: string } {
 export function buildSnapshot(
 	terminals: HcTerminal[],
 	doc: LayoutDoc | null,
-	status: AppStatus | null,
+	status: (AppStatus & { front?: boolean | null }) | null,
 	colors: Record<string, string> = {},
 ): Snapshot {
 	const { tabs, spaces } = tabIndex(doc);
@@ -213,6 +214,6 @@ export function buildSnapshot(
 		agents,
 		terms,
 		spaces,
-		focus: status ? { space: status.space, tab: status.tab, terminal: status.terminal } : null,
+		focus: status ? { space: status.space, tab: status.tab, terminal: status.terminal, front: status.front ?? true } : null,
 	};
 }
