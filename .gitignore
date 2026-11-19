@@ -3,8 +3,6 @@ plugin/bin/
 *.sdPlugin/
 .DS_Store
 logs/
-go.work
-go.work.sum
 dist/
 e2e-out/
 .e2e/
