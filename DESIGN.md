@@ -13,9 +13,9 @@ controls second.
 - **Control keys are opt-in** and configured in the property inspector. A
   control key always shows on its face where a press will go.
 - **Keys act on key-down**, like Stream Deck's own actions. Only Summary and
-  Scope have a second gesture, a hold (0.5 s): Summary opens the Herdr Deck
-  profile, so a Summary on any profile is both a status light and the way in;
-  Scope opens its picker. Those two act as a tap on a key-up before 0.5 s, and
+  Scope have a second gesture, a hold (0.5 s). A Summary tap opens the Herdr
+  Deck profile, so a Summary on any profile is both a status light and the way
+  in; its hold jumps to the agent that needs you. Scope's hold opens its picker. Those two act as a tap on a key-up before 0.5 s, and
   the hold fires the moment 0.5 s passes while still held, without waiting
   for release (the release is then ignored). No animation while holding.
 - **Legible on a 72-pixel MK.2 key first.** Text is 16 px and up (most 18 px or more) on the
@@ -82,9 +82,10 @@ hole, or a list of the non-zero states (swatch, count, word). No footer; the
 colours carry it. Press feedback (`FOCUSING…`, `ALL CLEAR`) and the reason for
 missing counts (`CONNECTING`, `OFFLINE`) show in the centre.
 
-**Press** shows the agent that needs you most: blocked, then error, then unseen,
+**Press** opens the Herdr Deck profile.
+**Hold** shows the agent that needs you most: blocked, then error, then unseen,
 each in Herdr's order, skipping the one already shown; `ALL CLEAR` when none.
-**Hold** opens the Herdr Deck profile. Ring or list is chosen in the property inspector.
+Ring or list is chosen in the property inspector.
 
 ## Scope
 

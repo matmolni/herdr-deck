@@ -42,7 +42,7 @@ const FLASH_FAIL_MS = 1500;
 const SENDING_MAX_MS = 75_000;
 const EVENT_DEBOUNCE_MS = 75;
 const EVENT_MIN_GAP_MS = 300;
-/** How long a key with a hold action must stay down: Summary opens the deck, Scope its picker. */
+/** How long a key with a hold action must stay down: Summary jumps to an agent, Scope opens its picker. */
 export const LONG_PRESS_MS = 500;
 
 /** The profile bundled with the plugin, as the manifest names it. */
@@ -183,7 +183,7 @@ export class DeckController {
 				this.downs.delete(id);
 				const held = this.instances.get(id);
 				if (held) {
-					this.hold(held);
+					this.hold(id, held);
 				}
 			}, LONG_PRESS_MS),
 		);
@@ -362,9 +362,9 @@ export class DeckController {
 		return inst.kind === "summary" || (inst.kind === "scope" && !this.picking);
 	}
 
-	private hold(inst: Instance): void {
+	private hold(id: string, inst: Instance): void {
 		if (inst.kind === "summary") {
-			this.openDeck(inst);
+			this.pressSummary(id);
 		} else if (inst.kind === "scope") {
 			this.openPicker();
 		}
@@ -753,8 +753,6 @@ export class DeckController {
 	private tap(id: string, inst: Instance): void {
 		switch (inst.kind) {
 			case "summary":
-				this.pressSummary(id);
-				return;
 			case "open":
 				this.openDeck(inst);
 				return;

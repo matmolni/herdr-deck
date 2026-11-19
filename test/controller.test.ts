@@ -183,12 +183,12 @@ describe("agent tiles", () => {
 });
 
 describe("Agent Summary", () => {
-	test("counts agents and jumps to the blocked one first", async () => {
+	test("counts agents and, held, jumps to the blocked one first", async () => {
 		const d = await deck();
 		const summary = d.place("s", "summary", 0, 0);
 		expect(summary.image).toContain(">4</text>");
 		expect(summary.image).toContain("#ff0033");
-		d.press("s");
+		d.hold("s");
 		await settle();
 		expect(d.calls).toEqual([["focusAgent", "t2"]]);
 		expect(summary.image).toContain("FOCUSING…");
@@ -198,15 +198,15 @@ describe("Agent Summary", () => {
 		const only = [terminal("t1", "shop", "cms", { status: { state: "working" } })];
 		const d = await deck(buildSnapshot(only, layout(), { space: "shop", tab: "cms", terminal: "t1" }));
 		const summary = d.place("s", "summary", 0, 0, { look: "list" });
-		d.press("s");
+		d.hold("s");
 		expect(d.calls).toEqual([]);
 		expect(summary.image).toContain("ALL CLEAR");
 	});
 
-	test("holding it opens the Herdr Deck profile instead", async () => {
+	test("pressing it opens the Herdr Deck profile instead", async () => {
 		const d = await deck();
 		d.place("s", "summary", 0, 0);
-		d.hold("s");
+		d.press("s");
 		await settle();
 		expect(d.switches).toEqual([["dev1", DECK_PROFILE]]);
 		expect(d.calls).toEqual([]);
@@ -517,12 +517,12 @@ describe("press timing", () => {
 			d.place("s", "summary", 0, 0);
 			d.controller.keyDown("s");
 			vi.advanceTimersByTime(LONG_PRESS_MS - 50);
-			expect(d.switches).toEqual([]);
-			vi.advanceTimersByTime(60);
-			expect(d.switches).toEqual([["dev1", DECK_PROFILE]]);
-			d.controller.keyUp("s");
 			expect(d.calls).toEqual([]);
-			expect(d.switches).toHaveLength(1);
+			vi.advanceTimersByTime(60);
+			expect(d.calls).toEqual([["focusAgent", "t2"]]);
+			d.controller.keyUp("s");
+			expect(d.calls).toHaveLength(1);
+			expect(d.switches).toEqual([]);
 		} finally {
 			vi.useRealTimers();
 		}

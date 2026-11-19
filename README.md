@@ -38,7 +38,7 @@ Tiles stay live while the window is closed; only focus is unknown then.
 | Action | What it does |
 |---|---|
 | Herdr Agent | One live agent per key, in Herdr's order; press to show it. Extra agents page with ← / → |
-| Agent Summary | Counts agents by state as a ring (or a list); press jumps to the most urgent (blocked, error, unseen); **hold** opens the Herdr Deck profile |
+| Agent Summary | Counts agents by state as a ring (or a list); press opens the Herdr Deck profile; **hold** jumps to the most urgent agent (blocked, error, unseen) |
 | Scope | Press: next space. **Hold**: the agent keys become a picker of spaces in their Herdr colours; press one to filter, press Scope for all (kept across restarts) |
 | Open Herdr Deck | Switches to the bundled Herdr Deck profile (the ram icon) |
 | Back | Returns to whichever profile you opened the deck from |
@@ -62,7 +62,7 @@ A plugin can switch to its own bundled profiles, and calling
 `switchToProfile(device)` with no profile returns to *the previously active
 one*. That is what Back does, so you can enter the deck from any
 other profile and Back returns there. To enter it, put **Open Herdr Deck** on any
-of your own profiles, or hold an **Agent Summary**.
+of your own profiles, or press an **Agent Summary**.
 
 ## Install
 

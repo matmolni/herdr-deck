@@ -330,11 +330,15 @@ try {
 	if (!LIVE) {
 		const { ios, cart, cms } = globalThis.addr;
 
-		await phase("summary jumps to the blocked agent", async () => {
-			await host.press(tile(1, 0));
-			await host.waitFor(() => windowState.commands.some((c) => c.do === "agent.focus" && c.args.terminal === ios), 3000, "agent.focus ios");
+		await phase("holding the summary jumps to the blocked agent", async () => {
+			// Hold well past the threshold: the jump must arrive while the key is still down.
+			let released = false;
+			const holding = host.press(tile(1, 0), 1500).then(() => (released = true));
+			await host.waitFor(() => windowState.commands.some((c) => c.do === "agent.focus" && c.args.terminal === ios), 1400, "agent.focus ios");
+			check("the hold fires before the key is let go", !released);
+			await holding;
 			await host.waitFor(() => text(tile(1, 1)).includes(COLORS.focused), 4000, "ios turns green");
-			check("summary press focused the blocked agent", true);
+			check("summary hold focused the blocked agent", true);
 		});
 
 		await phase("a tile press shows its agent", async () => {
@@ -400,13 +404,10 @@ try {
 			const switches = host.messagesFromPlugin("switchToProfile").map((m) => m.msg.payload ?? {});
 			check("Back asks for the previous profile", switches[0] && switches[0].profile === undefined, JSON.stringify(switches));
 			check("Open asks for the bundled profile", switches[1]?.profile === "profiles/Herdr Deck", JSON.stringify(switches[1]));
-			// Hold well past the threshold: the switch must arrive while the key is still down.
-			await host.press(tile(1, 0), 1500);
+			await host.press(tile(1, 0));
 			await sleep(300);
-			const held = host.messagesFromPlugin("switchToProfile");
-			check("holding the summary opens the bundled profile", held[2]?.msg.payload?.profile === "profiles/Herdr Deck", JSON.stringify(held[2]?.msg.payload));
-			const released = host.log.filter((e) => e.dir === "out" && e.msg.event === "keyUp" && e.msg.context === tile(1, 0)).at(-1);
-			check("the hold fires before the key is let go", held[2] && released && held[2].t < released.t, `switch at ${held[2]?.t} ms, key-up at ${released?.t} ms`);
+			const tapped = host.messagesFromPlugin("switchToProfile");
+			check("pressing the summary opens the bundled profile", tapped[2]?.msg.payload?.profile === "profiles/Herdr Deck", JSON.stringify(tapped[2]?.msg.payload));
 		});
 
 		await phase("live status reaches the keys", async () => {
