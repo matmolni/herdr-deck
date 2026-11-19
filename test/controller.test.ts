@@ -121,9 +121,9 @@ describe("agent tiles", () => {
 		const [cms, ios, cart, rss, empty] = grid(d, 5);
 		expect(cms.image).toContain(">cms<");
 		expect(cms.image).toContain('fill="#d4d6dc"/>'); // focused
-		expect(ios.image).toContain("#f38ba8");
+		expect(ios.image).toContain("#ff0033");
 		expect(ios.image).toContain("PERMISSION");
-		expect(cart.image).toContain("#94e2d5");
+		expect(cart.image).toContain("#00e5c8");
 		expect(cart.image).toContain("DONE · NEW");
 		expect(rss.image).toContain(">BLOG<");
 		expect(rss.image).toContain("IDLE");
@@ -187,7 +187,7 @@ describe("Agent Summary", () => {
 		const d = await deck();
 		const summary = d.place("s", "summary", 0, 0);
 		expect(summary.image).toContain(">4</text>");
-		expect(summary.image).toContain("#f38ba8");
+		expect(summary.image).toContain("#ff0033");
 		d.press("s");
 		await settle();
 		expect(d.calls).toEqual([["focusAgent", "t2"]]);
@@ -489,7 +489,7 @@ describe("selection and the app in front", () => {
 		d.state.snapshot = away;
 		await d.controller.refresh();
 		expect(cms.image).not.toContain("#d4d6dc");
-		expect(cms.image).toContain('fill="#f9e2af"/>');
+		expect(cms.image).toContain('fill="#ffd000"/>');
 	});
 });
 

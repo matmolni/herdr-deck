@@ -49,11 +49,11 @@ Each agent is in exactly one state, first match wins:
 
 | State | Rule | Background | Footer |
 |---|---|---|---|
-| blocked | status `blocked` | red `#F38BA8` | `PERMISSION` / `QUESTION` / `AUTH`, else `BLOCKED` |
-| error | status `error` | peach `#FAB387` | `ERROR` |
-| working | status `working` | yellow `#F9E2AF` | `WORKING` (with `40%` when reported) |
-| busy | idle, but a sub-agent still works | blue `#89B4FA` | robot pictogram and count |
-| unseen | `turn > herdr.seen` | teal `#94E2D5` | `DONE · NEW` |
+| blocked | status `blocked` | red `#FF0033` | `PERMISSION` / `QUESTION` / `AUTH`, else `BLOCKED` |
+| error | status `error` | peach `#FF6A00` | `ERROR` |
+| working | status `working` | yellow `#FFD000` | `WORKING` (with `40%` when reported) |
+| busy | idle, but a sub-agent still works | blue `#0080FF` | robot pictogram and count |
+| unseen | `turn > herdr.seen` | teal `#00E5C8` | `DONE · NEW` |
 | idle | anything else | plain `#1E1E2E` | the status word |
 
 The agent the window shows turns light grey `#D4D6DC`, and its state moves to

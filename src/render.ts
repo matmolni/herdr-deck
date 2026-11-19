@@ -15,14 +15,14 @@ const COL_WHITE = "#ffffff";
 /** The agent on screen: a light grey, quieter than white next to the state colours. */
 const COL_FOCUS = "#d4d6dc";
 const COL_SUBTEXT = "#a6adc8";
-const COL_RED = "#f38ba8";
-const COL_PEACH = "#fab387";
-const COL_YELLOW = "#f9e2af";
-const COL_GREEN = "#a6e3a1";
-const COL_BLUE = "#89b4fa";
-const COL_MAUVE = "#cba6f7";
+const COL_RED = "#ff0033";
+const COL_PEACH = "#ff6a00";
+const COL_YELLOW = "#ffd000";
+const COL_GREEN = "#00ff44";
+const COL_BLUE = "#0080ff";
+const COL_MAUVE = "#b030ff";
 const COL_OVERLAY = "#6c7086";
-const COL_TEAL = "#94e2d5";
+const COL_TEAL = "#00e5c8";
 
 export type TileOpts = {
 	dim?: boolean;
@@ -195,7 +195,7 @@ export function agentTile(agent: Term, state: AgentState, info: GitInfo, opt: Ti
 	if (!opt.dim) {
 		background = opt.focused ? COL_FOCUS : FIELD[state];
 		if (background !== COL_BG) {
-			[foreground, sub] = [COL_BG, COL_SURFACE];
+			[foreground, sub] = [COL_BG, COL_BG];
 		}
 	}
 	const second = agent.title || (info.repo !== agent.name ? info.repo : "");

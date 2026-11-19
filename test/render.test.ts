@@ -20,7 +20,7 @@ describe("agentTile", () => {
 		expect(image).toContain(">Fix login<");
 		expect(image).not.toContain("⎇");
 		expect(image).toContain("PERMISSION");
-		expect(image).toContain('fill="#f38ba8"');
+		expect(image).toContain('fill="#ff0033"');
 	});
 
 	test("falls back to the repository when there is no title, and skips it when it repeats the name", () => {
@@ -38,7 +38,7 @@ describe("agentTile", () => {
 	test("busy shows the sub-agent count as a pictogram row", () => {
 		const cart = { ...agent(session(), "t3"), subagents: 2 };
 		const image = svg(agentTile(cart, agentState(cart), info));
-		expect(image).toContain('fill="#89b4fa"');
+		expect(image).toContain('fill="#0080ff"');
 		expect(image).toMatch(/font-weight="700">2<\/text>/);
 	});
 
@@ -84,7 +84,7 @@ test("the open key is the Herdr Deck ram, with no status text", () => {
 });
 
 test("control tiles take the mauve tone for scope", () => {
-	expect(svg(controlTile({ caption: "scope", value: "ALL", footer: "4 AGENTS", tone: "mauve" }))).toContain("#cba6f7");
+	expect(svg(controlTile({ caption: "scope", value: "ALL", footer: "4 AGENTS", tone: "mauve" }))).toContain("#b030ff");
 });
 
 test("long agent names shrink, then wrap at a dash, before they are cut", () => {
@@ -134,7 +134,7 @@ describe("the selected agent", () => {
 		const ios = agent(session(), "t2");
 		const image = svg(agentTile(ios, "blocked", info, { focused: true }));
 		expect(image).toContain('<rect width="144" height="144" fill="#d4d6dc"/>');
-		expect(image).toContain('<rect x="0" y="116" width="144" height="28" fill="#f38ba8"/>');
+		expect(image).toContain('<rect x="0" y="116" width="144" height="28" fill="#ff0033"/>');
 		expect(image).toMatch(/fill="#1e1e2e"[^>]*>PERMISSION</);
 	});
 
@@ -143,7 +143,7 @@ describe("the selected agent", () => {
 		const image = svg(agentTile(rss, "idle", info, { focused: true }));
 		expect(image).toContain('<rect width="144" height="144" fill="#d4d6dc"/>');
 		expect(image).not.toContain('y="116"');
-		expect(image).toMatch(/fill="#313244"[^>]*>IDLE</);
+		expect(image).toMatch(/fill="#1e1e2e"[^>]*>IDLE</);
 	});
 
 	test("keys that are not selected have no bar", () => {
