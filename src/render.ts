@@ -417,12 +417,13 @@ function round(n: number): number {
 
 /**
  * One of the two pager controls: a large arrow with the page indicator
- * below. accent highlights the arrow when the focused agent lies in its
- * direction; dim marks it inert while offline.
+ * below. The arrow is white when there is a page in its direction and grey
+ * at the first or last page; dim marks it inert while offline.
  */
-export function pagerTile(left: boolean, current: number, total: number, accent: boolean, dim: boolean): string {
+export function pagerTile(left: boolean, current: number, total: number, dim: boolean): string {
 	const arrow = left ? "←" : "→";
-	const arrowColor = accent ? COL_GREEN : COL_TEXT;
+	const more = left ? current > 1 : current < total;
+	const arrowColor = more ? COL_TEXT : COL_SUBTEXT;
 	let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144">`;
 	if (dim) {
 		svg += `<g opacity="0.45">`;

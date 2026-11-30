@@ -576,7 +576,6 @@ export class DeckController {
 		this.lastFocused = focused;
 		this.page = clamp(this.page, count);
 
-		const focusedIndex = slots.indexOf(focused);
 		const [start, end] = visibleRange(this.page, size, slots.length);
 		const visible = slots.slice(start, end);
 
@@ -606,17 +605,12 @@ export class DeckController {
 		if (pagerOn) {
 			const [leftId, left] = ordered[keys - 2];
 			const [rightId, right] = ordered[keys - 1];
-			const focusedPage = focusedIndex >= 0 ? pageOf(focusedIndex, size) : -1;
 			if (!offline) {
 				this.roles.set(leftId, "pagerLeft");
 				this.roles.set(rightId, "pagerRight");
 			}
-			this.setImage(
-				leftId,
-				left,
-				pagerTile(true, this.page + 1, count, focusedPage >= 0 && focusedPage < this.page, offline),
-			);
-			this.setImage(rightId, right, pagerTile(false, this.page + 1, count, focusedPage > this.page, offline));
+			this.setImage(leftId, left, pagerTile(true, this.page + 1, count, offline));
+			this.setImage(rightId, right, pagerTile(false, this.page + 1, count, offline));
 		}
 		if (offline) {
 			this.setImage(...ordered[0], offlineTile());

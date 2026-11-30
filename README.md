@@ -48,7 +48,7 @@ the bottom. The colour tells you what it is doing:
 opens.
 
 **More agents than keys.** The last two agent keys turn into ← and → arrows
-with the page number. When you switch to an agent in Herdr, the deck turns to
+with the page number; an arrow turns grey when there is no page that way. When you switch to an agent in Herdr, the deck turns to
 its page. Agents keep their key while they run, so the deck doesn't reshuffle
 under your finger.
 

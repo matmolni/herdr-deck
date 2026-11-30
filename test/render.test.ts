@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { agentTile, controlTile, fitName, inkOn, openTile, scopeOptionTile, summaryTile } from "../src/render";
+import { agentTile, controlTile, fitName, inkOn, openTile, pagerTile, scopeOptionTile, summaryTile } from "../src/render";
 import { agentState, countStates } from "../src/state";
 import { agent, session } from "./fixtures";
 
@@ -149,5 +149,17 @@ describe("the selected agent", () => {
 	test("keys that are not selected have no bar", () => {
 		const ios = agent(session(), "t2");
 		expect(svg(agentTile(ios, "blocked", info))).not.toContain('y="116"');
+	});
+});
+
+describe("pagers", () => {
+	const arrow = (image: string) => svg(image).match(/<text [^>]*fill="([^"]+)"[^>]*>[←→]</)?.[1];
+
+	test("an arrow is white when there is a page that way and grey at either end", () => {
+		expect(arrow(pagerTile(true, 1, 3, false))).toBe(arrow(pagerTile(false, 3, 3, false)));
+		expect(arrow(pagerTile(true, 2, 3, false))).toBe(arrow(pagerTile(false, 2, 3, false)));
+		expect(arrow(pagerTile(true, 1, 3, false))).not.toBe(arrow(pagerTile(false, 1, 3, false)));
+		expect(arrow(pagerTile(false, 1, 3, false))).toBe("#cdd6f4");
+		expect(arrow(pagerTile(true, 1, 3, false))).toBe("#a6adc8");
 	});
 });

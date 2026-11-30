@@ -156,8 +156,9 @@ Flashes: `SENT`, `OPENED`; `BLOCKED`, `NOT READY`, `BAD KEY`, `NO SUCH DIR`,
 
 Agents fill the Herdr Agent keys row-major in stable slots (survivors keep their
 key; changing scope re-lays them in Herdr's order). With more agents than keys,
-the last two keys become `←` / `→` with `page/total`; the arrow toward the
-shown agent is accented, and a focus change reveals its page.
+the last two keys become `←` / `→` with `page/total`; an arrow is white when
+there is a page in its direction and grey at the first or last page, and a
+focus change reveals the shown agent's page.
 
 ## Empty, closed and offline
 
