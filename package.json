@@ -1,6 +1,6 @@
 {
 	"name": "herdr-deck",
-	"version": "2.1.0",
+	"version": "1.0.0",
 	"description": "Your Herdr agents on Stream Deck keys, over herdr-core (hc) and the Herdr app",
 	"license": "Apache-2.0",
 	"repository": "github:matmolni/herdr-deck",
