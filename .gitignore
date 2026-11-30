@@ -1,10 +1,14 @@
+# Node.js
 node_modules/
-plugin/bin/
-*.sdPlugin/
-.DS_Store
-logs/
+
+# Stream Deck files: the bundle, the generated profile, and the logs a linked plugin writes
+*.sdPlugin/bin/
+*.sdPlugin/profiles/
+*.sdPlugin/logs/
+
+# Tooling output
 dist/
 e2e-out/
-.e2e/
-plugin/profiles/
 e2e-out-live/
+.e2e/
+.DS_Store

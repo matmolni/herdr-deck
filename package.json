@@ -8,19 +8,27 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"build": "esbuild src/plugin.ts --bundle --platform=node --target=node24 --format=esm --external:bufferutil --external:utf-8-validate --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --outfile=plugin/bin/plugin.mjs",
+		"build": "esbuild src/plugin.ts --bundle --platform=node --target=node24 --format=esm --external:bufferutil --external:utf-8-validate --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --outfile=com.matmolni.herdrdeck.sdPlugin/bin/plugin.mjs",
+		"link": "npm run build && npm run profile && streamdeck link com.matmolni.herdrdeck.sdPlugin",
+		"restart": "node scripts/reload.mjs",
+		"reload": "npm run build && node scripts/reload.mjs",
 		"test": "vitest run",
 		"typecheck": "tsc --noEmit",
 		"lint": "eslint --max-warnings 0 src test",
 		"e2e": "node scripts/e2e/run.mjs",
 		"profile": "node scripts/make-profile.mjs",
-		"icons": "esbuild scripts/make-icons.ts --bundle --platform=node --format=esm --log-level=error --outfile=.e2e/make-icons.mjs && node .e2e/make-icons.mjs"
+		"icons": "esbuild scripts/make-icons.ts --bundle --platform=node --format=esm --log-level=error --outfile=.e2e/make-icons.mjs && node .e2e/make-icons.mjs",
+		"validate": "streamdeck validate com.matmolni.herdrdeck.sdPlugin",
+		"pack": "vite-node scripts/release/cli.ts pack",
+		"preversion": "vite-node scripts/release/cli.ts notes \"$npm_new_version\" > /dev/null",
+		"version": "vite-node scripts/release/cli.ts sync-version"
 	},
 	"dependencies": {
 		"@elgato/streamdeck": "^3.0.2",
 		"@elgato/utils": "^0.6.1"
 	},
 	"devDependencies": {
+		"@elgato/cli": "^1.10.6",
 		"@elgato/eslint-config": "^0.3.2",
 		"@elgato/prettier-config": "^0.3.3",
 		"@eslint/js": "^9.39.5",
@@ -33,6 +41,7 @@
 		"prettier": "^3.9.6",
 		"typescript": "^5.6.0",
 		"typescript-eslint": "^8.68.0",
+		"vite-node": "^3.2.4",
 		"vitest": "^3.0.0",
 		"ws": "^8.22.0"
 	},

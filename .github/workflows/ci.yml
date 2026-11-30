@@ -5,16 +5,20 @@ on:
     branches: [main]
   pull_request:
 
+# The e2e run needs a herdr-core (hc) binary, which CI does not have; run
+# `npm run build && npm run e2e` locally before releasing.
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
+          cache: npm
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run validate

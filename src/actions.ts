@@ -13,7 +13,7 @@ import type { JsonObject, JsonValue } from "@elgato/utils";
 import type { DeckController, KeyKind } from "./controller";
 
 /** Every action UUID is the plugin's UUID plus one of these names. */
-export const PLUGIN_UUID = "local.herdrdeck";
+export const PLUGIN_UUID = "com.matmolni.herdrdeck";
 
 /**
  * Every action is a thin adapter: the controller owns state and drawing.

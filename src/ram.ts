@@ -1,5 +1,5 @@
 /**
- * The Herdr Deck ram (plugin/icons/plugin.svg) as a key image: square,
+ * The Herdr Deck ram (<uuid>.sdPlugin/icons/plugin.svg) as a key image: square,
  * since the device rounds key corners itself.
  */
 export const RAM_SVG =

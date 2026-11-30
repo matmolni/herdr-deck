@@ -1,6 +1,6 @@
 /**
  * Generates the profile bundled with the plugin,
- * plugin/profiles/Herdr Deck.streamDeckProfile, for the 15-key Stream Deck:
+ * <uuid>.sdPlugin/profiles/Herdr Deck.streamDeckProfile, for the 15-key Stream Deck:
  *
  *   Back     Summary  Scope    Esc      New Tab     <- utility row
  *   Agent    Agent    Agent    Agent    Agent
@@ -13,13 +13,14 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
-const MANIFEST = JSON.parse(readFileSync(join(REPO, "plugin", "manifest.json"), "utf8"));
+const PLUGIN = join(REPO, readdirSync(REPO).find((name) => name.endsWith(".sdPlugin")));
+const MANIFEST = JSON.parse(readFileSync(join(PLUGIN, "manifest.json"), "utf8"));
 const PROFILE = MANIFEST.Profiles[0].Name;
 
 /** A stable v4-shaped UUID from a name. */
@@ -88,7 +89,7 @@ writeFileSync(
 	}),
 );
 
-const out = join(REPO, "plugin", `${PROFILE}.streamDeckProfile`);
+const out = join(PLUGIN, `${PROFILE}.streamDeckProfile`);
 mkdirSync(dirname(out), { recursive: true });
 rmSync(out, { force: true });
 execFileSync("zip", ["-q", "-r", "-X", out, `${profileId}.sdProfile`], { cwd: work });

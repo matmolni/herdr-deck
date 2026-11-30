@@ -34,7 +34,7 @@ import { renderBoard } from "./render-board.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, "..", "..");
-const PLUGIN_SRC = join(REPO, "plugin");
+const PLUGIN_SRC = join(REPO, readdirSync(REPO).find((name) => name.endsWith(".sdPlugin")));
 const MANIFEST = JSON.parse(readFileSync(join(PLUGIN_SRC, "manifest.json"), "utf8"));
 const UUID = (name) => `${MANIFEST.UUID}.${name}`;
 const LIVE = process.env.E2E_LIVE === "1";

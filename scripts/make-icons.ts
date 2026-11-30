@@ -1,15 +1,16 @@
 /**
- * Renders the default key images in plugin/icons/ from the plugin's own
+ * Renders the default key images in <uuid>.sdPlugin/icons/ from the plugin's own
  * renderer, so the action list shows keys exactly as they look live.
  * Run: npm run icons
  */
-import { writeFileSync } from "node:fs";
+import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { Term } from "../src/model";
 import { agentTile, controlTile, summaryTile } from "../src/render";
 
-const OUT = join(process.cwd(), "plugin", "icons");
+const PLUGIN = readdirSync(process.cwd()).find((name) => name.endsWith(".sdPlugin"))!;
+const OUT = join(process.cwd(), PLUGIN, "icons");
 
 function svgOf(dataUrl: string): string {
 	return Buffer.from(dataUrl.split(",")[1], "base64").toString("utf8");

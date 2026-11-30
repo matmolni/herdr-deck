@@ -1,7 +1,7 @@
 {
 	"Name": "Herdr Deck",
 	"Description": "Your Herdr coding agents on Stream Deck keys: which are blocked, erroring, working, busy with sub-agents, or finished with a turn you have not seen yet. Press a key to jump to that agent, filter the deck by Herdr space in its own colours, and send commands or key presses without leaving what you are doing. Built on herdr-core (hc) and the Herdr desktop app.",
-	"UUID": "local.herdrdeck",
+	"UUID": "com.matmolni.herdrdeck",
 	"Author": "Máté Molnár",
 	"URL": "https://github.com/matmolni/herdr-deck",
 	"Version": "2.1.0.0",
@@ -34,7 +34,7 @@
 	"Actions": [
 		{
 			"Name": "Herdr Agent",
-			"UUID": "local.herdrdeck.agent",
+			"UUID": "com.matmolni.herdrdeck.agent",
 			"Icon": "icons/list-agent",
 			"Tooltip": "One of your Herdr agents, live: red blocked, peach error, yellow working, blue sub-agents busy, teal finished but unseen. Press to show it in Herdr. Agents fill every Herdr Agent key in Herdr's order; extras page with arrows.",
 			"Controllers": [
@@ -51,7 +51,7 @@
 		},
 		{
 			"Name": "Agent Summary",
-			"UUID": "local.herdrdeck.summary",
+			"UUID": "com.matmolni.herdrdeck.summary",
 			"Icon": "icons/list-summary",
 			"Tooltip": "Counts your agents by state. Press to open the Herdr Deck profile; hold to jump to the agent that needs you most, blocked first.",
 			"Controllers": [
@@ -68,7 +68,7 @@
 		},
 		{
 			"Name": "Scope",
-			"UUID": "local.herdrdeck.scope",
+			"UUID": "com.matmolni.herdrdeck.scope",
 			"Icon": "icons/list-scope",
 			"Tooltip": "Filters the deck to one Herdr space. Press for the next space; hold to pick one from the agent keys, shown in Herdr's space colours.",
 			"Controllers": [
@@ -85,7 +85,7 @@
 		},
 		{
 			"Name": "Open Herdr Deck",
-			"UUID": "local.herdrdeck.open",
+			"UUID": "com.matmolni.herdrdeck.open",
 			"Icon": "icons/list-herdr",
 			"Tooltip": "Switches to the Herdr Deck profile. Its Back key returns to whichever profile you came from.",
 			"Controllers": [
@@ -102,7 +102,7 @@
 		},
 		{
 			"Name": "Back",
-			"UUID": "local.herdrdeck.back",
+			"UUID": "com.matmolni.herdrdeck.back",
 			"Icon": "icons/list-back",
 			"Tooltip": "Returns to the profile you opened the Herdr Deck from.",
 			"Controllers": [
@@ -119,7 +119,7 @@
 		},
 		{
 			"Name": "New Herdr Space",
-			"UUID": "local.herdrdeck.newspace",
+			"UUID": "com.matmolni.herdrdeck.newspace",
 			"Icon": "icons/list-newspace",
 			"Tooltip": "Creates a new Herdr space and shows it.",
 			"Controllers": [
@@ -136,7 +136,7 @@
 		},
 		{
 			"Name": "Slash Command",
-			"UUID": "local.herdrdeck.command",
+			"UUID": "com.matmolni.herdrdeck.command",
 			"Icon": "icons/list-command",
 			"Tooltip": "Sends a slash command such as /review to the agent on screen, or to a pinned one.",
 			"Controllers": [
@@ -153,7 +153,7 @@
 		},
 		{
 			"Name": "Send Text",
-			"UUID": "local.herdrdeck.text",
+			"UUID": "com.matmolni.herdrdeck.text",
 			"Icon": "icons/list-text",
 			"Tooltip": "Pastes a phrase into the agent on screen, or a pinned one, then presses Enter.",
 			"Controllers": [
@@ -170,7 +170,7 @@
 		},
 		{
 			"Name": "Send Keys",
-			"UUID": "local.herdrdeck.keys",
+			"UUID": "com.matmolni.herdrdeck.keys",
 			"Icon": "icons/list-keys",
 			"Tooltip": "Sends key presses to the agent on screen, or a pinned one: esc by default, to interrupt. Works at a permission prompt too.",
 			"Controllers": [
@@ -187,7 +187,7 @@
 		},
 		{
 			"Name": "Cycle",
-			"UUID": "local.herdrdeck.cycle",
+			"UUID": "com.matmolni.herdrdeck.cycle",
 			"Icon": "icons/list-cycle",
 			"Tooltip": "Each press sends the next value, such as /model opus, then sonnet, then haiku, to the agent on screen or a pinned one.",
 			"Controllers": [
@@ -204,7 +204,7 @@
 		},
 		{
 			"Name": "New Tab",
-			"UUID": "local.herdrdeck.newtab",
+			"UUID": "com.matmolni.herdrdeck.newtab",
 			"Icon": "icons/list-newtab",
 			"Tooltip": "Opens a Herdr tab in the agent's space and folder, or in a folder you choose.",
 			"Controllers": [

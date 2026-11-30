@@ -1,3 +1,8 @@
+# Pushing a version tag (v0.2.0, made by `npm version 0.2.0`) checks, builds
+# and packs the plugin and publishes <Name>.streamDeckPlugin as a GitHub
+# release, with that version's section of CHANGELOG.md as the notes.
+# See README.md, "Releasing". The e2e run needs a herdr-core (hc) binary,
+# which CI does not have, so it is run locally before `npm version`.
 name: Release
 
 on:
@@ -8,14 +13,25 @@ permissions:
   contents: write
 
 jobs:
-  pack:
+  release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: sh scripts/pack.sh
-      - run: gh release create "$GITHUB_REF_NAME" dist/*.streamDeckPlugin --generate-notes
+          cache: npm
+      - run: npm ci
+      - name: Release notes from CHANGELOG.md
+        run: npx vite-node scripts/release/cli.ts notes "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/notes.md"
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run pack
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" dist/*.streamDeckPlugin
+          --title "$(jq -r .Name *.sdPlugin/manifest.json) ${GITHUB_REF_NAME#v}"
+          --notes-file "$RUNNER_TEMP/notes.md"
