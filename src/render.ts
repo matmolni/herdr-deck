@@ -423,7 +423,7 @@ function round(n: number): number {
 export function pagerTile(left: boolean, current: number, total: number, dim: boolean): string {
 	const arrow = left ? "←" : "→";
 	const more = left ? current > 1 : current < total;
-	const arrowColor = more ? COL_TEXT : COL_SUBTEXT;
+	const arrowColor = more ? COL_TEXT : COL_OVERLAY;
 	let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144">`;
 	if (dim) {
 		svg += `<g opacity="0.45">`;

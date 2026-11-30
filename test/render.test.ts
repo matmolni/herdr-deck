@@ -160,6 +160,6 @@ describe("pagers", () => {
 		expect(arrow(pagerTile(true, 2, 3, false))).toBe(arrow(pagerTile(false, 2, 3, false)));
 		expect(arrow(pagerTile(true, 1, 3, false))).not.toBe(arrow(pagerTile(false, 1, 3, false)));
 		expect(arrow(pagerTile(false, 1, 3, false))).toBe("#cdd6f4");
-		expect(arrow(pagerTile(true, 1, 3, false))).toBe("#a6adc8");
+		expect(arrow(pagerTile(true, 1, 3, false))).toBe("#6c7086");
 	});
 });
