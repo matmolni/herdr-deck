@@ -1,159 +1,139 @@
 # Herdr Deck
 
-Your [Herdr](https://herdr.dev) coding agents on Stream Deck keys: which ones
-are blocked, erroring, working, busy with sub-agents, or done with a turn you
-have not looked at yet. Press a key to jump to that agent.
+Your [Herdr](https://herdr.dev) coding agents on Stream Deck keys: see at a
+glance which ones are waiting for you, erroring, working, or finished with a
+turn you have not read yet, and press a key to jump straight to that agent.
 
-TypeScript on the official [Stream Deck SDK](https://docs.elgato.com/streamdeck/sdk).
-Apache-2.0. Not an official Herdr or Elgato product.
+<img src="docs/images/deck.png" width="860" alt="The Herdr Deck profile on a 15-key Stream Deck: a top row of Back, a summary ring, Scope, an esc key and New Tab, then eight agent keys coloured by state">
 
-This is a fork of [Resilient-Software/herdr-opendeck](https://github.com/Resilient-Software/herdr-opendeck),
-rebuilt for the current Herdr architecture: the **Herdr desktop app** (`herdr-app`)
-on top of **herdr-core** (`hc`). The upstream plugin talks to the legacy
-`herdr` TUI server and does not see agents in the new app.
+There is nothing to set up: every key you put a **Herdr Agent** on becomes a
+live agent, filled in Herdr's own order. Keys update the moment an agent
+changes, whether the Herdr window is open or not.
 
-## How it works
-
-- **Status** comes from herdr-core over its socket
-  (`~/.local/state/herdr-core/default/default.sock`): every terminal's OSC 7501
-  status (`working`, `idle`, `done`, `blocked`, `error`, with `permission` /
-  `question` / `auth` for blocked), its turn counter, and the labels the app
-  puts on terminals it shows (`herdr.space`, `herdr.tab`, `where`, and
-  `herdr.seen`, the last turn you looked at). Changes stream in through
-  `events.subscribe`; nothing polls the agents.
-- **Names and order** come from the app's layout document (`herdr-app` in the
-  core's doc store): spaces, tabs and panes in the order Herdr shows them.
-- **Focus** comes from the app window's socket
-  (`~/.config/herdr-app/herdr-app.sock`, `{ "status": {} }`), asked once a second.
-  Pressing a key sends `{ "do": "agent.focus", "args": { "terminal": "t7" } }`,
-  falling back to the `herdr-app do` CLI if the socket protocol changes, and
-  brings the window forward (opening it if it is closed).
-- **Sending** uses `terminal.send` / `terminal.keys` on the core, which waits
-  for any draft you are typing and refuses a blocked agent.
-
-Tiles stay live while the window is closed; only focus is unknown then.
-
-## Actions
-
-| Action | What it does |
-|---|---|
-| Herdr Agent | One live agent per key, in Herdr's order; press to show it. Extra agents page with ← / → |
-| Agent Summary | Counts agents by state as a ring (or a list); press opens the Herdr Deck profile; **hold** jumps to the most urgent agent (blocked, error, unseen) |
-| Scope | Press: next space. **Hold**: the agent keys become a picker of spaces in their Herdr colours; press one to filter, press Scope for all (kept across restarts) |
-| Open Herdr Deck | Switches to the bundled Herdr Deck profile (the ram icon) |
-| Back | Returns to whichever profile you opened the deck from |
-| New Herdr Space | Creates a space and shows it |
-| Slash Command, Send Text, Send Keys, Cycle | Send to the focused agent or a pinned one |
-| New Tab | Opens a tab in the target agent's space and folder (or one you choose) |
-
-Colours: red blocked, peach error, yellow working, blue idle but sub-agents
-still working, teal finished and not yet seen, plain idle. The footer always
-names the state in words. The agent Herdr shows turns light grey with its
-state colour as a bar behind that word, but only while Herdr is the app in front.
-
-## The bundled profile and the Back key
-
-The plugin ships a **Herdr Deck** profile for the 15-key Stream Deck
-(a utility row of Back · Summary · Scope · Interrupt (`esc`) · New Tab, then the
-agents on the two rows below). Stream Deck offers to install
-it with the plugin.
-
-A plugin can switch to its own bundled profiles, and calling
-`switchToProfile(device)` with no profile returns to *the previously active
-one*. That is what Back does, so you can enter the deck from any
-other profile and Back returns there. To enter it, put **Open Herdr Deck** on any
-of your own profiles, or press an **Agent Summary**.
+Not an official Herdr or Elgato product.
 
 ## Install
 
-Download **[HerdrDeck.streamDeckPlugin](https://github.com/matmolni/herdr-deck/releases/latest/download/HerdrDeck.streamDeckPlugin)**
-from the latest release and open it; Stream Deck installs the plugin and offers
-the bundled profile. Opening a newer file updates it in place, keeping your keys.
+You need macOS, the Herdr desktop app, and Stream Deck 7.1 or later.
 
-## Requirements
+1. Download
+   [HerdrDeck.streamDeckPlugin](https://github.com/matmolni/herdr-deck/releases/latest/download/HerdrDeck.streamDeckPlugin)
+   from the [latest release](https://github.com/matmolni/herdr-deck/releases/latest).
+2. Open the downloaded file. Stream Deck asks whether to install Herdr Deck,
+   and offers to add the **Herdr Deck** profile.
+3. Switch to the Herdr Deck profile, or find **Herdr Deck** in the action list
+   and drag its actions onto keys of your own profiles.
 
-- Herdr desktop app with herdr-core 0.1.21+ (`hc`); macOS
-- Elgato Stream Deck 7.1+
-- To build from source: Node.js 24+ and npm
+To update, download the new release and open it the same way. Your keys keep
+their settings.
 
-## Development
+## Agent keys
 
-```sh
-npm ci
-npm run lint && npm run typecheck && npm test
-npm run build && npm run e2e          # sandbox core + fake window, presses keys
-E2E_LIVE=1 npm run e2e                # read-only render of the Herdr running on this machine
-npm run icons                         # redraw the default key images from the renderer
-```
+<img src="docs/images/agent-states.png" width="1024" alt="Six agent keys: red PERMISSION, orange ERROR, yellow WORKING, blue with a robot and 3, teal DONE · NEW, and a plain IDLE key">
 
-To run your build on a real Stream Deck:
+Each **Herdr Agent** key shows one agent: its space in the corner, its tab
+name large in the middle, the session title below, and its state in words at
+the bottom. The colour tells you what it is doing:
 
-```sh
-npm run link      # once: build, generate the profile, link the plugin folder; then restart Stream Deck
-npm run reload    # after a change: build, then restart the running plugin
-```
+- **Red**: blocked, waiting for you. The footer says whether it is asking for
+  *permission*, has a *question*, or needs you to log in.
+- **Orange**: it hit an error.
+- **Yellow**: working.
+- **Blue**: idle itself, but its sub-agents are still working; the footer
+  counts them.
+- **Teal**: finished a turn you have not looked at yet.
+- **Dark**: idle.
 
-The sandbox e2e starts its own herdr-core (separate `HC_SESSION` and state
-folder under `.e2e/`, never your real one), runs stand-in agents that report
-OSC 7501 status, writes the labels and layout document the app would, and
-answers the window socket itself. Boards (PNG via `rsvg-convert`) land in
-`e2e-out/`. It needs `hc` (`HC_BIN`, else `~/.local/bin/hc`, else `PATH`),
-so CI skips it: run it before releasing.
+**Press** a key to show that agent in Herdr. If the Herdr window is closed, it
+opens.
 
-| Command | What it does |
+**More agents than keys.** The last two agent keys turn into ← and → arrows
+with the page number. When you switch to an agent in Herdr, the deck turns to
+its page. Agents keep their key while they run, so the deck doesn't reshuffle
+under your finger.
+
+**The agent on screen.** While Herdr is the app in front, the agent it is
+showing turns light grey, with its state on a coloured bar along the bottom.
+In any other app, every key just shows its state.
+
+<img src="docs/images/agent-selected.png" width="528" alt="Three light-grey keys for the agent on screen: one with a yellow WORKING bar, one with a red QUESTION bar, one plain IDLE">
+
+**Space colours.** While the deck shows every space, a small dot after the
+space name carries the colour you gave that space in Herdr.
+
+## Agent Summary
+
+<img src="docs/images/summary.png" width="362" alt="The Agent Summary as a ring around the total of 8, and as a list: 1 blocked, 1 error, 2 working, 1 busy, 1 new">
+
+Counts your agents by state, as a ring around the total or as a list (choose
+in the key's settings).
+
+- **Press** to open the Herdr Deck profile, so a Summary on any of your
+  profiles is both a status light and the way in.
+- **Hold** (half a second) to jump to the agent that needs you most: blocked
+  first, then errors, then finished turns you have not seen. Hold again for
+  the next one. *ALL CLEAR* means nothing is waiting.
+
+## Scope
+
+<img src="docs/images/scope-picker.png" width="694" alt="The Scope key filled with the Shop space's teal, and a picker of three spaces: Shop with a ring around it, Blog in orange, and infra in dark">
+
+Narrows the agent keys and summaries to one Herdr space.
+
+- **Press** to step through the spaces that have agents, then back to *ALL*.
+- **Hold** to turn the agent keys into a picker: one key per space, in its
+  Herdr colour, with how many agents it has and how many need you. Press a
+  space to show only its agents, or press Scope to go back to all. The picker
+  closes by itself after 20 seconds.
+
+Your choice applies to every key and is kept when Stream Deck restarts.
+
+## Sending to agents
+
+<img src="docs/images/controls.png" width="1024" alt="Control keys: COMMAND /review, TEXT continue, KEYS esc, /MODEL sonnet, NEW TAB and NEW SPACE">
+
+These keys type into an agent without you leaving what you are doing. Each one
+shows on its face what it will send, and at the bottom where it will go: `>`
+for whichever agent Herdr is showing, `#` for one agent you picked in its
+settings.
+
+| Key | What a press does |
 |---|---|
-| `npm run validate` | `streamdeck validate` the plugin folder |
-| `npm run pack` | Build, generate the profile, validate and pack `dist/HerdrDeck.streamDeckPlugin` |
-| `npm version x.y.z -m "Release %s"` | Release: needs a `CHANGELOG.md` section, sets the version in package.json and the manifest, commits and tags; `git push --follow-tags` publishes |
+| **Slash Command** | Sends a command such as `/review`, then Enter |
+| **Send Text** | Sends any text, such as `continue` |
+| **Send Keys** | Presses keys: `esc` (the default, to interrupt), `enter`, `ctrl+c`, `shift+tab`… |
+| **Cycle** | Sends a command with the next of several values each time: `/model opus`, then `/model sonnet`… |
+| **New Tab** | Opens a tab in the agent's space and folder, or a folder you choose |
+| **New Herdr Space** | Creates a space and shows it |
 
-## Releasing
+Herdr waits for anything you are halfway through typing in that agent before
+sending, so the key says *SENDING…* until it goes through, then *SENT*.
+Nothing is typed into an agent that is waiting for your permission, but Send
+Keys still works, so `esc` can dismiss the prompt.
 
-People install from a GitHub release, so the plugin UUID
-(`com.matmolni.herdrdeck`) never changes: keys keep their settings across
-updates only while it stays the same.
+## The Herdr Deck profile
 
-- **One version.** `package.json` holds it; the manifest carries it as four
-  numbers (`2.2.0` → `2.2.0.0`). Never edit either by hand.
-- **Notes first.** Each release has a hand-written `## x.y.z` section in
-  `CHANGELOG.md`: what users can now do or will notice, not a list of
-  commits. It becomes the release notes.
-- **`npm version x.y.z -m "Release %s"`** refuses, before changing anything,
-  when that section is missing; otherwise it bumps `package.json`, copies the
-  version into the manifest, commits and tags `vx.y.z`.
-- **`git push --follow-tags`** publishes. `.github/workflows/release.yml` runs
-  on `v*` tags: lint, typecheck and unit tests, then `npm run pack`, then a
-  GitHub release with the file and the notes. The file is always built by CI
-  from the tagged commit.
-- **`npm run pack`** makes the same file locally to try before tagging. It
-  fails when the manifest and package versions differ, or in CI when the tag
-  is not `v<version>`.
+The plugin comes with a profile for the 15-key Stream Deck: Back, Agent
+Summary, Scope, an `esc` key and New Tab across the top, and ten agent keys
+below.
 
-`streamdeck pack` rewrites the source manifest; `npm run pack` puts the
-original back. It leaves out `logs/`, so a linked dev folder packs as is.
+- **Open Herdr Deck** (the ram icon) switches to it from any of your own
+  profiles; pressing an Agent Summary does the same.
+- **Back** returns to whichever profile you came from.
 
-**Elgato Marketplace** is separate and manual: upload the same
-`.streamDeckPlugin` from the GitHub release in the Maker Console
-(maker.elgato.com) with the CHANGELOG section as its notes. Elgato reviews each
-version; there is no upload API.
+## When Herdr is closed or not running
 
-## Layout
+- **Window closed:** agent keys stay live; pressing one opens Herdr on that
+  agent. Keys that send to "the agent Herdr is showing" say *HERDR CLOSED*.
+- **Herdr not running:** the keys dim and the first says *HERDR OFFLINE*.
+  The deck reconnects by itself.
 
-- `src/plugin.ts` — entry point; registers actions, restores the scope
-- `src/controller.ts` — refresh loop and key coordination: slots, paging,
-  scope, summary, navigation, control key presses, repaints
-- `src/bridge.ts` — everything asked of Herdr; git repository/branch lookup
-- `src/hc.ts` — herdr-core JSON-RPC client and event stream
-- `src/app.ts` — Herdr window socket client with CLI fallback
-- `src/model.ts` — joins terminals, layout document and focus into a snapshot
-- `src/state.ts` — agent states, counts, attention order, scope, targets
-- `src/controls.ts` — control key faces and presses
-- `src/render.ts`, `src/glyphs.ts` — SVG key images
-- `src/layout.ts`, `src/schedule.ts`, `src/keys.ts` — paging, timing, key names
-- `scripts/make-profile.mjs` — generates the bundled profile
-- `scripts/make-icons.ts` — renders the default key images in `com.matmolni.herdrdeck.sdPlugin/icons/`
-- `scripts/release/` — pack, release notes, version sync (see Releasing)
-- `scripts/reload.mjs` — restarts the linked plugin after a build
-- `scripts/e2e/` — end-to-end harness
+## Credits
+
+Herdr Deck started as a fork of
+[Resilient-Software/herdr-opendeck](https://github.com/Resilient-Software/herdr-opendeck),
+which worked with the earlier Herdr terminal app. This version is rebuilt for
+the Herdr desktop app.
 
 ## License
 

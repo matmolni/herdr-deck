@@ -18,6 +18,7 @@
 		"e2e": "node scripts/e2e/run.mjs",
 		"profile": "node scripts/make-profile.mjs",
 		"icons": "esbuild scripts/make-icons.ts --bundle --platform=node --format=esm --log-level=error --outfile=.e2e/make-icons.mjs && node .e2e/make-icons.mjs",
+		"docs:images": "vite-node scripts/make-docs-images.ts",
 		"validate": "streamdeck validate com.matmolni.herdrdeck.sdPlugin",
 		"pack": "vite-node scripts/release/cli.ts pack",
 		"preversion": "vite-node scripts/release/cli.ts notes \"$npm_new_version\" > /dev/null",
